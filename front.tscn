@@ -1,0 +1,102 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://battlefield.tscn" id="base"]
+[ext_resource type="Script" path="res://front.gd" id="game"]
+[ext_resource type="Script" path="res://front_art.gd" id="field"]
+[ext_resource type="Script" path="res://momentum.gd" id="gauge"]
+[ext_resource type="Script" path="res://card_motion.gd" id="motion"]
+[ext_resource type="Script" path="res://action_banner.gd" id="banner"]
+
+[node name="Front" instance=ExtResource("base")]
+script = ExtResource("game")
+
+[node name="PixelField" parent="." index="2"]
+script = ExtResource("field")
+
+[node name="BlueFormation" parent="PixelField" index="1"]
+texture = null
+position = Vector2(178, 130)
+
+[node name="RedFormation" parent="PixelField" index="3"]
+texture = null
+position = Vector2(322, 130)
+
+[node name="Row2Col1" parent="PixelField/BlueFormation" index="3"]
+position = Vector2(0, 42)
+
+[node name="Row2Col2" parent="PixelField/BlueFormation" index="4"]
+position = Vector2(48, 42)
+
+[node name="Row2Col3" parent="PixelField/BlueFormation" index="5"]
+position = Vector2(96, 42)
+
+[node name="Row3Col1" parent="PixelField/BlueFormation" index="6"]
+position = Vector2(0, 84)
+
+[node name="Row3Col2" parent="PixelField/BlueFormation" index="7"]
+position = Vector2(48, 84)
+
+[node name="Row3Col3" parent="PixelField/BlueFormation" index="8"]
+position = Vector2(96, 84)
+
+[node name="Row2Col1" parent="PixelField/RedFormation" index="3"]
+position = Vector2(0, 42)
+
+[node name="Row2Col2" parent="PixelField/RedFormation" index="4"]
+position = Vector2(48, 42)
+
+[node name="Row2Col3" parent="PixelField/RedFormation" index="5"]
+position = Vector2(96, 42)
+
+[node name="Row3Col1" parent="PixelField/RedFormation" index="6"]
+position = Vector2(0, 84)
+
+[node name="Row3Col2" parent="PixelField/RedFormation" index="7"]
+position = Vector2(48, 84)
+
+[node name="Row3Col3" parent="PixelField/RedFormation" index="8"]
+position = Vector2(96, 84)
+
+[node name="Momentum" type="Node2D" parent="HUD"]
+position = Vector2(640, 66)
+script = ExtResource("gauge")
+
+[node name="CardMotion" type="Node2D" parent="HUD"]
+z_index = 6
+script = ExtResource("motion")
+
+[node name="ActionBanner" type="Node2D" parent="HUD"]
+visible = false
+position = Vector2(640, 135)
+z_index = 7
+script = ExtResource("banner")
+
+[node name="Title" type="Label" parent="HUD/ActionBanner"]
+offset_left = -260.0
+offset_top = -22.0
+offset_right = 260.0
+offset_bottom = 22.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 20
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Indicators" type="Node2D" parent="PixelField"]
+z_index = 2
+
+[node name="Details" type="Panel" parent="HUD"]
+visible = false
+z_index = 8
+offset_left = 24.0
+offset_top = 246.0
+offset_right = 288.0
+offset_bottom = 408.0
+mouse_filter = 2
+
+[node name="Result" type="ColorRect" parent="HUD"]
+visible = false
+z_index = 10
+offset_right = 1280.0
+offset_bottom = 568.0
+mouse_filter = 2
+color = Color(0.035, 0.038, 0.095, 0.68)

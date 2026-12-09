@@ -1,0 +1,10 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://spell.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+effect = 0
+cost = 2
+copies = 2
+power = 15
