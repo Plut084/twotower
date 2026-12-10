@@ -1,4 +1,4 @@
 .godot/
 /.mono/
-/preview.png*
-/*_preview.png*
+/previews/preview.png*
+/previews/*_preview.png*

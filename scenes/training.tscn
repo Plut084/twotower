@@ -1,0 +1,40 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/front.tscn" id="1"]
+[ext_resource type="Script" path="res://scripts/training/training.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/court/court_frame.gd" id="3"]
+[ext_resource type="Shader" path="res://shaders/training_focus.gdshader" id="4"]
+
+[sub_resource type="ShaderMaterial" id="FocusMaterial"]
+resource_local_to_scene = true
+shader = ExtResource("4")
+
+[node name="Training" instance=ExtResource("1")]
+script = ExtResource("2")
+
+[node name="FocusMask" type="ColorRect" parent="HUD"]
+visible = false
+z_index = 4
+material = SubResource("FocusMaterial")
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 2
+
+[node name="Coach" type="Button" parent="HUD"]
+z_index = 9
+offset_right = 324.0
+offset_bottom = 106.0
+mouse_filter = 2
+script = ExtResource("3")
+
+[node name="Briefing" type="Button" parent="HUD"]
+z_index = 10
+offset_left = 378.0
+offset_top = 216.0
+offset_right = 902.0
+offset_bottom = 494.0
+mouse_filter = 2
+script = ExtResource("3")
+
+[node name="Beacon" type="Node2D" parent="HUD"]
+z_index = 9

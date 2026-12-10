@@ -1,9 +1,0 @@
-[gd_resource type="Resource" format=3]
-
-[ext_resource type="Script" path="res://battle_rules.gd" id="1"]
-
-[resource]
-script = ExtResource("1")
-opening_hand = 4
-hand_limit = 6
-supply_cost = 1

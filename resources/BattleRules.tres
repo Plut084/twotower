@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3 uid="uid://c7a3u2821xebr"]
+
+[ext_resource type="Script" uid="uid://o6shs1kn7dju" path="res://scripts/cards/battle_rules.gd" id="1"]
+[ext_resource type="Script" uid="uid://d2f5ty8b84haq" path="res://scripts/cards/spell.gd" id="2_ebn5e"]
+[ext_resource type="Resource" path="res://resources/spells/fireball.tres" id="3_i7lbk"]
+[ext_resource type="Resource" path="res://resources/spells/arrow_rain.tres" id="4_yt6l4"]
+[ext_resource type="Resource" path="res://resources/spells/holy_light.tres" id="5_nn7al"]
+[ext_resource type="Resource" path="res://resources/spells/frost.tres" id="6_ts855"]
+
+[resource]
+script = ExtResource("1")
+opening_hand = 4
+hand_limit = 6
+supply_cost = 1
