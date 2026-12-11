@@ -1,9 +1,14 @@
 extends "res://scripts/battle/battlefield.gd"
 
 signal menu_requested
+signal catalog_requested
 const Tactics = preload("res://scripts/cards/tactics.gd")
 @export_group("指令与附着")
 @export var tactics: Tactics = Tactics.new()
+const Orders = preload("res://scripts/front/front_orders.gd")
+@export var orders_enabled := true
+@onready var orders := Orders.new()
+var aid_attachment := false
 var dash_origin
 
 var show_details := true
@@ -12,7 +17,6 @@ var show_details := true
 @export_range(1,5) var opening := 2
 @export_range(1,5) var minimum := 2
 @export_range(1,5) var pass_value := 2
-@export_range(1,9) var unit_limit := 6
 @export_range(1,5) var strike_cost := 1
 @export_range(1,5) var step_cost := 1
 @onready var banner = $HUD/ActionBanner
@@ -30,8 +34,6 @@ var newly_deployed := {}
 var forecast: Label
 var resolving_cost := 0
 var resolving_siege := false
-var stalled := 0
-var acted := false
 var aim = null
 @onready var details: Panel = $HUD/Details
 @onready var result: ColorRect = $HUD/Result
@@ -47,7 +49,18 @@ var _front_input := preload("res://scripts/front/front_input.gd").new(self)
 var _front_opponent := preload("res://scripts/front/front_opponent.gd").new(self)
 
 
+func prepare_front_deck() -> void:
+	const WIND = preload("res://resources/spells/crosswind.tres")
+	if WIND not in rules.spells:
+		var front_spells := rules.spells.duplicate()
+		rules = rules.duplicate()
+		rules.spells = front_spells
+		rules.spells.append(WIND)
+	rules.axeman_count = 1
+
+
 func _ready() -> void:
+	prepare_front_deck()
 	add_child(_actions)
 	super._ready()
 
@@ -66,6 +79,8 @@ func update_aim(cell, castle_hover: bool) -> void:
 
 func build_hud() -> void:
 	_front_hud.build_hud()
+	$HUD.add_child(orders)
+	orders.build(self)
 
 
 func decorate(button: Button, primary := false) -> void:
@@ -85,6 +100,7 @@ func range_text(kind: int) -> String:
 
 
 func begin_round() -> void:
+	orders.reset()
 	motion.reset()
 	resolving_cost = 0
 	resolving_siege = false
@@ -93,8 +109,6 @@ func begin_round() -> void:
 	moved.clear()
 	spent_attack.clear()
 	newly_deployed.clear()
-	stalled = 0
-	acted = false
 	side = 0
 	balance = opening
 	for player in players:
@@ -131,15 +145,25 @@ func after_cost(cost: int, lethal := false) -> int:
 	return left if left >= 0 else -maxi(minimum, -left)
 
 
+func step_price() -> int:
+	return orders.price(step_cost,side,Orders.MOVE)
+
+
 func supply_price() -> int:
-	return clampi(rules.supply_cost, 1, 5)
+	return orders.price(clampi(rules.supply_cost, 1, 5),side,Orders.SUPPLY)
 
 
 func cost_of(kind: int) -> int:
-	return clampi(types[kind].cost,1,5)
+	return orders.price(clampi(types[kind].cost,1,5),side,direct_order(kind))
+
+
+func direct_order(kind:int) -> int:
+	return Orders.CAST if types[kind] is Spell else Orders.RECRUIT
 
 
 func card_enabled(kind: int) -> bool:
+	if effect_of(kind) == Tactics.WOUND and army(side).any(func(c): return c.unit.boon == Tactics.NONE):
+		return true
 	return slots.any(func(cell): return card_target(kind,cell))
 
 
@@ -185,6 +209,7 @@ func can_step(origin, cell) -> bool:
 
 func clear_selection() -> void:
 	dash_origin = null
+	aid_attachment = false
 	super.clear_selection()
 
 
@@ -197,11 +222,18 @@ func friendly_use(kind: int, cell) -> bool:
 
 
 func friendly_cost(kind: int) -> int:
-	return _front_targeting.friendly_cost(kind)
+	return orders.price(_front_targeting.friendly_cost(kind),side,Orders.COMMAND)
 
 
 func target_cost(kind: int, cell) -> int:
 	return _front_targeting.target_cost(kind, cell)
+
+
+func landing_cells(kind: int, origin) -> Array:
+	var spell := types[kind] as Spell
+	if spell and spell.effect == Effect.WIND:
+		return slots.filter(func(cell): return not cell.unit and coords(cell).x == coords(origin).x and absi(coords(cell).y - coords(origin).y) == 1)
+	return dash_cells(origin)
 
 
 func dash_cells(origin) -> Array:
@@ -216,9 +248,17 @@ func card_target(kind:int, cell) -> bool:
 	return _front_targeting.card_target(kind, cell)
 
 
+func retreat_cell(target):
+	var pos := coords(target) + Vector2i.RIGHT * (1 if target.unit.team == 1 else -1)
+	for cell in slots:
+		if coords(cell) == pos:
+			return cell
+	return null
+
+
 func affected_slots(spell: Spell, slot) -> Array:
 	if spell.effect != Effect.RAIN:
-		return [slot]
+		return super.affected_slots(spell,slot)
 	return super.affected_slots(spell,slot).filter(func(cell): return cell.unit and cell.unit.team != side)
 
 
@@ -251,6 +291,7 @@ func draw_for_momentum() -> void:
 	clear_selection()
 	stage = Stage.BATTLE
 	resolving_cost = supply_price()
+	orders.consume(side,Orders.SUPPLY)
 	var first: int = player.hand.size()
 	player.draw_cards(1)
 	refresh_ui()
@@ -266,7 +307,6 @@ func draw_for_momentum() -> void:
 
 func commit(cost: int) -> void:
 	clear_selection()
-	acted = true
 	resolving_cost = 0
 	resolving_siege = false
 	var lethal: bool = castles[1-side].hp <= 0
@@ -286,8 +326,6 @@ func commit(cost: int) -> void:
 
 func change_side(points: int) -> void:
 	clear_selection()
-	stalled = 0 if acted else stalled+1
-	acted = false
 	for cell in army(side):
 		if cell.unit.boon_turns > 0:
 			cell.unit.boon_turns -= 1
@@ -303,11 +341,6 @@ func change_side(points: int) -> void:
 	balance = points
 	if side == 0:
 		round_number += 1
-	if stalled >= 6:
-		stage = Stage.END
-		status.text = "连续三轮未行动 · 平局"
-		refresh_ui()
-		return
 	stage = Stage.BATTLE
 	handing_over = true
 	var player = players[side]
@@ -323,6 +356,9 @@ func change_side(points: int) -> void:
 		seconds = maxf(seconds, motion.deal_delay + motion.duration + 0.06)
 		animate_draw(0)
 	await banner.present(side, title, seconds).finished
+	if side == 0 and orders_enabled:
+		orders.deal(self)
+		await orders.finished
 	handing_over = false
 	stage = Stage.PLAN if side == 0 else Stage.BATTLE
 	status.text = "蓝方行动 · 选择手牌或士兵" if side == 0 else "红方行动中"
@@ -348,6 +384,7 @@ func enemy_turn() -> void:
 		elif action.has("draw"):
 			await draw_for_momentum()
 		elif action.has("card"):
+			aid_attachment = action.get("aid_attachment",false)
 			await play_card(action.card,action.cell,action.get("landing"))
 		else:
 			await order(action.origin, action.cell)

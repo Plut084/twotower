@@ -4,7 +4,9 @@ const Spell = preload("res://scripts/cards/spell.gd")
 @export_group("法术卡")
 @export var spells: Array[Spell] = [
 	preload("res://resources/spells/fireball.tres"), preload("res://resources/spells/arrow_rain.tres"),
-	preload("res://resources/spells/holy_light.tres"), preload("res://resources/spells/frost.tres")
+	preload("res://resources/spells/holy_light.tres"), preload("res://resources/spells/frost.tres"),
+	preload("res://resources/spells/thunder.tres"), preload("res://resources/spells/field_aid.tres"),
+	preload("res://resources/spells/shatter.tres")
 ]
 
 @export_group("牌库")
@@ -32,8 +34,13 @@ const Spell = preload("res://scripts/cards/spell.gd")
 @export var allow_undo := true
 @export var attack_on_arrival := true
 
+var axeman_count := 0
+const AXEMAN = preload("res://resources/axeman.tres")
+
 func counts() -> Array:
 	var amounts := [swordsman_count, archer_count, spearman_count]
 	for spell in spells:
 		amounts.append(spell.copies if spell else 0)
+	if axeman_count > 0:
+		amounts.append(axeman_count)
 	return amounts

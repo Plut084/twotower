@@ -13,7 +13,7 @@ func _init(scene: Controller) -> void:
 
 
 func range_text(kind: int) -> String:
-	var limits: Vector2i = RANGE[kind]
+	var limits: Vector2i = RANGE[kind] if kind < RANGE.size() else Vector2i.ONE
 	return str(limits.x) if limits.x == limits.y else "%d–%d" % [limits.x,limits.y]
 
 
@@ -35,7 +35,7 @@ func ready_unit(cell) -> bool:
 
 
 func in_reach(origin, d: int) -> bool:
-	var limits: Vector2i = RANGE[origin.card_kind]
+	var limits: Vector2i = RANGE[origin.card_kind] if origin.card_kind < RANGE.size() else Vector2i.ONE
 	return d >= limits.x and d <= limits.y
 
 
@@ -75,22 +75,28 @@ func can_step(origin, cell) -> bool:
 
 
 func effect_of(kind: int) -> int:
-	return front.Tactics.FIRE + front.types[kind].effect if front.types[kind] is Spell else kind
+	var spell := front.types[kind] as Spell
+	if not spell:
+		return front.Tactics.SUNDER if front.types[kind] == front.Rules.AXEMAN else kind
+	return spell.attachment_action()
 
 
 func friendly_use(kind: int, cell) -> bool:
 	if not cell or not cell.unit or cell.unit.team != front.side:
 		return false
-	return effect_of(kind) != front.Tactics.BLESS or cell.unit.hp == cell.unit.stats.max_hp
+	var action := effect_of(kind)
+	if action == front.Tactics.WOUND:
+		return front.aid_attachment
+	return action != front.Tactics.NONE and (action != front.Tactics.BLESS or cell.unit.hp == cell.unit.stats.max_hp)
 
 
 func friendly_cost(kind: int) -> int:
 	var spell := front.types[kind] as Spell
-	return clampi(spell.attachment_price(),1,5) if spell else front.tactics.order_cost(kind)
+	return clampi(spell.attachment_price(),1,5) if spell else front.tactics.order_cost(effect_of(kind))
 
 
 func target_cost(kind: int, cell) -> int:
-	return friendly_cost(kind) if friendly_use(kind,cell) else front.cost_of(kind)
+	return front.friendly_cost(kind) if friendly_use(kind,cell) else front.cost_of(kind)
 
 
 func dash_cells(origin) -> Array:
@@ -108,14 +114,16 @@ func card_target(kind:int, cell) -> bool:
 			return not dash_cells(cell).is_empty()
 		return cell.unit.boon == front.Tactics.NONE
 	if data is Spell:
+		if data.effect == front.Effect.FIELD_AID:
+			return not front.aid_attachment and front.legal_cast(data,cell,front.side)
+		if data.effect == front.Effect.WIND:
+			return data.accepts(cell,front.side) and not front.landing_cells(kind,cell).is_empty()
 		if data.effect == front.Effect.RAIN:
 			return (cell.team != front.side or cell.unit != null) and not front.affected_slots(data,cell).is_empty()
-		if not cell.unit:
-			return false
-		if data.effect == front.Effect.HEAL:
-			return cell.unit.team == front.side and cell.unit.hp < cell.unit.stats.max_hp
-		return cell.unit.team != front.side
-	return not cell.unit and cell.team == front.side and coords(cell).x in [0,1,4,5] and army(front.side).size() < front.unit_limit
+		return data.accepts(cell, front.side)
+	if cell.unit or cell.team != front.side or coords(cell).x not in [0,1,4,5]:
+		return false
+	return not army(1-front.side).any(func(enemy): return distance(enemy,cell) == 1)
 
 
 func valid_destination(cell) -> bool:
@@ -123,6 +131,6 @@ func valid_destination(cell) -> bool:
 		return false
 	if front.selected >= 0:
 		if front.dash_origin:
-			return cell in dash_cells(front.dash_origin)
+			return cell in front.landing_cells(front.blue.hand[front.selected],front.dash_origin)
 		return card_target(front.blue.hand[front.selected],cell)
 	return front.source != null and (can_step(front.source,cell) or can_strike(front.source,cell))

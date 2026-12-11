@@ -64,11 +64,15 @@ var _spell_targeting := preload("res://scripts/battle/spell_targeting.gd").new(s
 
 func card_name(kind: int) -> String:
 	var data = types[kind]
+	if data == Rules.AXEMAN:
+		return "斧兵"
 	return Spell.TITLES[data.effect] if data is Spell else NAMES[kind]
 
 
 func _ready() -> void:
 	types.append_array(rules.spells)
+	if rules.axeman_count > 0:
+		types.append(Rules.AXEMAN)
 	build_hud()
 	reset_match()
 
@@ -229,7 +233,7 @@ func valid_destination(slot) -> bool:
 		return false
 	var spell := selected_spell()
 	if spell:
-		return spell.cost <= blue.ap and spell.accepts(slot, 0)
+		return spell.cost <= blue.ap and legal_cast(spell,slot,0)
 	if slot.team != 0 or slot.unit:
 		return false
 	if selected >= 0:
@@ -257,7 +261,7 @@ func place(slot) -> void:
 			deploy(slot, kind)
 			pending[slot] = kind
 			history.append({"to":slot, "index":selected, "from":null, "cost":types[kind].cost})
-			status.text = "已部署%s · 可免费调整新兵位置" % NAMES[kind]
+			status.text = "已部署%s · 可免费调整新兵位置" % card_name(kind)
 	else:
 		var price: int = 0 if pending.has(source) else rules.move_cost
 		blue.ap -= price
@@ -371,10 +375,12 @@ func play_round() -> void:
 func apply_damage(damage: Dictionary) -> void:
 	var fallen := []
 	for target in damage:
-		if target not in castles and target.shielded() and damage[target] > 0:
-			target.set_boon(-1)
-			continue
-		target.hp = maxi(0, target.hp - damage[target])
+		var amount: int = damage[target]
+		if target not in castles and amount > 0:
+			amount = target.incoming(amount)
+			if target.shielded():
+				target.set_boon(-1)
+		target.hp = maxi(0, target.hp - amount)
 		if target not in castles:
 			if target.hp == 0:
 				target.fall()
@@ -396,6 +402,12 @@ func affected_slots(spell: Spell, slot) -> Array:
 	return _spell_targeting.affected_slots(spell, slot)
 
 
+func legal_cast(spell: Spell, slot, caster: int) -> bool:
+	if spell.effect == Effect.FIELD_AID:
+		return affected_slots(spell,slot).any(func(cell): return spell.accepts(cell,caster))
+	return spell.accepts(slot,caster)
+
+
 func queue_cast(side: int, kind: int, slot) -> void:
 	_spell_targeting.queue_cast(side, kind, slot)
 
@@ -407,20 +419,23 @@ func resolve_spells() -> void:
 	for healing in [true, false]:
 		for cast in orders:
 			var spell: Spell = types[cast.kind]
-			if (spell.effect == Effect.HEAL) != healing:
+			if spell.heals() != healing:
 				continue
 			var cells: Array = _spell_targeting.cast_cells(cast)
 			status.text = "%s施放%s · %s" % ["蓝方" if cast.side == 0 else "红方", card_name(cast.kind), spell.summary()]
 			await magic.play(spell, cells)
 			players[cast.side].discard.append(cast.kind)
-			card_discarded.emit(cast.side, cast.kind, cells[cells.size() / 2].to_global(Vector2(22,17)))
+			var discard_cell = cast.anchor.get_parent() if cells.is_empty() else cells[cells.size() / 2]
+			card_discarded.emit(cast.side, cast.kind, discard_cell.to_global(Vector2(22,17)))
 			for cell in cells:
 				var unit = cell.unit
 				if not unit:
 					continue
 				var point: Vector2 = unit.to_global(Vector2(0,-9))
 				match spell.effect:
-					Effect.HEAL:
+					Effect.HEAL, Effect.FIELD_AID:
+						if not spell.accepts(cell,cast.side):
+							continue
 						var amount := mini(spell.power, unit.stats.max_hp - unit.hp)
 						unit.hp += amount
 						unit.refresh()
@@ -430,9 +445,12 @@ func resolve_spells() -> void:
 						unit.refresh()
 						$PixelField/Effects.popup(point, "冻结", Spell.TINTS[spell.effect])
 					_:
-						damage[unit] = damage.get(unit, 0) + spell.power
+						var previous: int = damage.get(unit, 0)
+						var total := previous + spell.damage_to(unit)
+						var actual: int = unit.incoming(total) - unit.incoming(previous)
+						damage[unit] = total
 						unit.hit()
-						$PixelField/Effects.popup(point, "抵挡" if unit.shielded() else "-%d" % spell.power, Spell.TINTS[spell.effect])
+						$PixelField/Effects.popup(point, "抵挡" if actual == 0 else "-%d" % actual, Spell.TINTS[spell.effect])
 	casts[0].clear()
 	casts[1].clear()
 	if not damage.is_empty():

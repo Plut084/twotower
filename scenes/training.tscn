@@ -11,6 +11,7 @@ shader = ExtResource("4")
 
 [node name="Training" instance=ExtResource("1")]
 script = ExtResource("2")
+orders_enabled = false
 
 [node name="FocusMask" type="ColorRect" parent="HUD"]
 visible = false

@@ -5,20 +5,30 @@ const Stats = preload("res://scripts/cards/stats.gd")
 var stats: Stats
 var team: int
 var frozen := 0
+var healing_blocked := false
+
+func can_heal() -> bool:
+	return not healing_blocked and hp < stats.max_hp
 const Tactics = preload("res://scripts/cards/tactics.gd")
 var boon := Tactics.NONE
 var boon_turns := 0
 
 func set_boon(action: int) -> void:
 	boon = action
-	boon_turns = 0 if boon == Tactics.NONE else 2
+	boon_turns = 0 if boon == Tactics.NONE else (1 if boon == Tactics.SUNDER else 2)
 	queue_redraw()
+
+func breaks_shield() -> bool:
+	return stats == preload("res://resources/axeman.tres") or boon == Tactics.SUNDER
 
 func shielded() -> bool:
 	return boon in [Tactics.GUARD, Tactics.BLESS]
 
 func incoming(amount: int) -> int:
-	return 0 if shielded() else amount
+	match boon:
+		Tactics.GUARD: return maxi(0, amount - Tactics.GUARD_REDUCTION)
+		Tactics.BLESS: return 0
+	return amount
 
 func setup(kind: int, side: int, data: Resource) -> void:
 	stats = data
@@ -71,7 +81,11 @@ func _draw() -> void:
 		diamond(15,-13,7,8,INK)
 		diamond(15,-13,6,7,color)
 		diamond(15,-13,5,6,INK)
-		draw_string(ThemeDB.fallback_font,Vector2(10,-10),["守","援","","火","齐","盾","冰"][boon],HORIZONTAL_ALIGNMENT_CENTER,10,9,color)
+		draw_string(ThemeDB.fallback_font,Vector2(10,-10),["守","援","","火","齐","盾","冰","破","禁","风"][boon],HORIZONTAL_ALIGNMENT_CENTER,10,9,color)
+	if healing_blocked:
+		block(-17,-8,7,2,Color("#dc82b6"))
+		block(-15,-10,2,6,Color("#dc82b6"))
+		draw_line(Vector2(-18,-4),Vector2(-10,-12),INK,2)
 	if frozen > 0:
 		for i in 6:
 			var ray := Vector2.RIGHT.rotated(i * PI / 3)

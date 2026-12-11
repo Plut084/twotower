@@ -55,11 +55,7 @@ func _draw() -> void:
 		block(159,11,73,1,Color("#735b53"))
 		diamond(234,11,3,3,GOLD)
 	draw_set_transform(Vector2.ZERO)
-	block(161,59,318,17,Color("#11142beb"))
-	for x in [161,479]:
-		diamond(x,67,4,4,GOLD)
-		diamond(x,67,2,2,INK)
-	block(182,265,276,15,Color("#101229ec"))
+
 
 func draw_command_panel() -> void:
 	block(6,285,628,72,Color("#101024"))

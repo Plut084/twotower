@@ -18,14 +18,31 @@ func choose_enemy_action() -> Dictionary:
 					for i in front.red.hand.size():
 						var k: int = front.red.hand[i]
 						var action := front.effect_of(k)
+						if action == front.Tactics.WOUND and not cell.unit.healing_blocked and front.friendly_cost(k) <= front.balance:
+							return {"card":i,"cell":origin,"aid_attachment":true}
 						if front.target_cost(k,origin) > front.balance or not front.card_target(k,origin):
 							continue
+						if action == front.Tactics.GUST and not front.retreat_cell(cell):
+							return {"card":i,"cell":origin}
+						if action == front.Tactics.SUNDER and cell.unit.shielded() and not origin.unit.breaks_shield():
+							return {"card":i,"cell":origin}
 						if action in [front.Tactics.FIRE,front.Tactics.ICE] or (action == front.Tactics.VOLLEY and not front.splash_targets(cell).is_empty()) or (action in [front.Tactics.GUARD,front.Tactics.SUPPORT,front.Tactics.BLESS] and front.can_counter(cell,origin)):
 							return {"card":i,"cell":origin}
 				return {"origin":origin,"cell":cell}
 	for index in front.red.hand.size():
 		var kind: int = front.red.hand[index]
-		if front.types[kind] is Spell:
+		var spell := front.types[kind] as Spell
+		if spell:
+			if spell.effect == Spell.Effect.WIND:
+				for enemy in front.army(0):
+					for landing in front.landing_cells(kind,enemy):
+						return {"card":index,"cell":enemy,"landing":landing}
+				continue
+			if spell.effect == Spell.Effect.FIELD_AID or not spell.supports_attachment():
+				var target = front._round_opponent.enemy_spell_target(spell)
+				if target:
+					return {"card":index,"cell":target}
+				continue
 			for cell in front.slots:
 				if front.card_target(kind,cell) and not front.friendly_use(kind,cell):
 					return {"card":index,"cell":cell}

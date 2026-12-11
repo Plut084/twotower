@@ -19,6 +19,30 @@ const HELM = [
 	".#mmssmmmsms#..",
 	"..###ssssmm#...",
 	".....######...."]
+const AXE_HELM = [
+	"....#######....",
+	"...#mmmmsss#...",
+	"..#msswwsssm#..",
+	".#msswsssmssm#.",
+	".#bbbaaaaabbb#.",
+	"..#mppppp#pp#..",
+	"..#myyyppppy#..",
+	"...#yyyybyy#...",
+	"....#yybyy#....",
+	".....#yyy#.....",
+	"......#y#......"]
+const AXE_HEAD = [
+	"......##.......",
+	"....##ws#......",
+	"..##wwssm#.....",
+	".#mmsssmsm##...",
+	"..###mmssssw#..",
+	".....##mswww#..",
+	"......#msssw#..",
+	".......#mssw#..",
+	"........#msw#..",
+	".........#sw#..",
+	"..........##..."]
 const HOOD = [
 	"...######......",
 	"..#aabbbb##....",
@@ -55,8 +79,14 @@ func _draw() -> void:
 	var accent: Color = TEAM_COLOR[side]
 	var light := Color("#fff3c9")
 	stamp(ARMOR, -10)
-	stamp(HOOD if kind == 1 else HELM, -19)
-	if kind != 1:
+	if kind > 2:
+		stamp(AXE_HELM, -20)
+		block(-8,-10,7,3,INK)
+		block(-7,-10,6,2,Color("#d8b080"))
+		block(-6,-8,4,2,Color("#89654e"))
+	else:
+		stamp(HOOD if kind == 1 else HELM, -19)
+	if kind in [0,2]:
 		block(-4,-21,6,2,accent)
 		block(-7,-20,4,2,accent)
 		block(-9,-19,3,3,accent)
@@ -78,6 +108,15 @@ func _draw() -> void:
 		draw_polyline([Vector2(7,-16), Vector2(6-pull,-8), Vector2(7,0)], light)
 		block(5-pull,-8,11,1,light)
 		diamond(16-pull,-8,2,2,light)
+	elif kind > 2:
+		draw_set_transform(Vector2(9,-5), 0.32 + swing*1.25)
+		block(-2,-14,4,21,INK)
+		block(-1,-13,2,19,Color("#b37c51"))
+		stamp(AXE_HEAD,-19)
+		block(-2,-7,4,2,GOLD)
+		block(-3,-3,5,4,TEAM_DEEP[side])
+		block(-2,-3,3,2,light)
+		draw_set_transform(Vector2.ZERO)
 	else:
 		draw_set_transform(Vector2(6,-7), 0.32 + swing * 1.24)
 		block(-1,-13,2,20,Color("#cb874d"))

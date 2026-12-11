@@ -18,18 +18,18 @@
 
 [sub_resource type="Resource" id="stats0"]
 script = ExtResource("5")
-max_hp = 36
+max_hp = 38
 
 [sub_resource type="Resource" id="stats1"]
 script = ExtResource("5")
-attack = 14
+attack = 12
 max_hp = 20
 
 [sub_resource type="Resource" id="stats2"]
 script = ExtResource("5")
 cost = 3
 attack = 12
-max_hp = 28
+max_hp = 32
 
 [node name="Battlefield" type="Node2D" unique_id=691091712]
 script = ExtResource("1")

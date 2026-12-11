@@ -22,16 +22,19 @@ func play_card(index:int, cell, landing_cell = null) -> void:
 	if not front.card_target(kind,cell):
 		return
 	var action := front.effect_of(kind) if front.friendly_use(kind,cell) else Tactics.NONE
-	if action == Tactics.DASH:
+	var spell := front.types[kind] as Spell
+	var wind := spell != null and spell.effect == Spell.Effect.WIND and action == Tactics.NONE
+	if action == Tactics.DASH or wind:
 		if landing_cell == null and front.side == 0:
 			front.dash_origin = cell
 			front.refresh_ui()
-			front.status.text = "突进  ·  选择相邻空格  ·  右键取消，不消耗战势"
+			front.status.text = ("侧风  ·  选择上下相邻空格" if wind else "突进  ·  选择相邻空格") + "  ·  右键取消"
 			return
-		if not landing_cell in front.dash_cells(cell):
+		if not landing_cell in front.landing_cells(kind,cell):
 			return
 	player.hand.pop_at(index)
 	front.resolving_cost = front.target_cost(kind,cell)
+	front.orders.consume(front.side,front.Orders.COMMAND if action != Tactics.NONE else front.direct_order(kind))
 	front.stage = front.Stage.BATTLE
 	front.clear_selection()
 	front.refresh_ui()
@@ -62,6 +65,11 @@ func play_card(index:int, cell, landing_cell = null) -> void:
 			await glow.finished
 		player.discard.append(kind)
 		front.card_discarded.emit(front.side,kind,point)
+	elif wind:
+		await front.magic.play(spell,[cell])
+		await move_piece(cell,landing_cell)
+		player.discard.append(kind)
+		front.card_discarded.emit(front.side,kind,landing_cell.to_global(Vector2(22,17)))
 	elif front.types[kind] is Spell:
 		front.queue_cast(front.side,kind,cell)
 		await front.resolve_spells()
@@ -85,7 +93,9 @@ func order(origin, target) -> void:
 	if not attacking and (target == front.castles[1-front.side] or not front.can_step(origin, target)):
 		return
 	var unit = origin.unit
-	front.resolving_cost = front.strike_cost if attacking else front.step_cost
+	front.resolving_cost = front.strike_cost if attacking else front.step_price()
+	if not attacking:
+		front.orders.consume(front.side,front.Orders.MOVE)
 	var power := front.strike_power(unit)
 	front.resolving_siege = target == front.castles[1-front.side] and target.hp <= power
 	front.stage = front.Stage.BATTLE
@@ -95,10 +105,17 @@ func order(origin, target) -> void:
 		var siege: bool = target == front.castles[1-front.side]
 		var defender = target if siege else target.unit
 		var point: Vector2 = defender.to_global(Vector2(0,196) if siege else Vector2(0,-9))
+		var gust: bool = not siege and unit.boon == Tactics.GUST
+		var landing = front.retreat_cell(target) if gust else null
+		if gust and not landing:
+			power += Tactics.WALL_BONUS
 		var damage := {defender:power}
 		var counter := not siege and front.can_counter(target, origin)
 		if not siege:
 			front.status.text = front.combat_preview(origin, target)
+			if unit.breaks_shield() and defender.shielded():
+				defender.set_boon(Tactics.NONE)
+				front.get_node("PixelField/Effects").popup(point + Vector2(0,24),"破盾",Tactics.COLORS[Tactics.SUNDER])
 		if counter:
 			damage[unit] = front.counter_power(origin, target)
 			defender.strike()
@@ -109,14 +126,20 @@ func order(origin, target) -> void:
 			for other in front.splash_targets(target):
 				damage[other.unit] = front.tactics.volley_damage
 				other.unit.hit()
-				front.get_node("PixelField/Effects").popup(other.unit.to_global(Vector2(0,-9)), "抵挡" if other.unit.shielded() else "齐射 -%d" % front.tactics.volley_damage, front.GOLD)
+				var actual: int = other.unit.incoming(front.tactics.volley_damage)
+				front.get_node("PixelField/Effects").popup(other.unit.to_global(Vector2(0,-9)), "抵挡" if actual == 0 else "齐射 -%d" % actual, front.GOLD)
 		if not siege and unit.boon == Tactics.ICE:
 			defender.frozen = maxi(defender.frozen,front.tactics.freeze_duration)
 			defender.refresh()
 			front.get_node("PixelField/Effects").popup(point+Vector2(0,30),"冻结",Tactics.COLORS[Tactics.ICE])
-		if unit.boon == Tactics.FIRE or (counter and unit.boon == Tactics.SUPPORT) or (not siege and unit.boon in [Tactics.ICE,Tactics.VOLLEY]):
+		if not siege and unit.boon == Tactics.WOUND:
+			defender.healing_blocked = true
+			defender.refresh()
+		if unit.boon == Tactics.FIRE or (counter and unit.boon == Tactics.SUPPORT) or (not siege and unit.boon in [Tactics.ICE,Tactics.VOLLEY,Tactics.SUNDER,Tactics.WOUND,Tactics.GUST]):
 			unit.set_boon(Tactics.NONE)
 		await front.apply_damage(damage)
+		if gust and target.unit and landing and not landing.unit:
+			await move_piece(target,landing)
 		front.commit(front.resolving_cost)
 	else:
 		front.moved[unit] = true

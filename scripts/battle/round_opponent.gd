@@ -56,7 +56,7 @@ func enemy_spell_target(spell: Spell):
 	var best = null
 	var score := 0
 	for slot in battle.slots:
-		if not spell.accepts(slot, 1) or not slot.unit:
+		if not battle.legal_cast(spell,slot,1) or (not slot.unit and spell.effect != battle.Effect.FIELD_AID):
 			continue
 		var value: int
 		match spell.effect:
@@ -68,6 +68,17 @@ func enemy_spell_target(spell: Spell):
 				value = slot.unit.stats.attack
 			battle.Effect.RAIN:
 				value = battle.affected_slots(spell, slot).filter(func(cell): return cell.unit != null).size()
+			battle.Effect.THUNDER, battle.Effect.FIELD_AID, battle.Effect.SHATTER:
+				for cell in battle.affected_slots(spell, slot):
+					if spell.heals():
+						if not spell.accepts(cell,1):
+							continue
+						value += mini(spell.power, cell.unit.stats.max_hp - cell.unit.hp)
+					else:
+						var damage: int = cell.unit.incoming(spell.damage_to(cell.unit))
+						value += mini(cell.unit.hp, damage)
+						if damage >= cell.unit.hp:
+							value += 10
 		if value > score:
 			best = slot
 			score = value

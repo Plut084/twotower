@@ -5,6 +5,7 @@ signal overflowed(kind: int, index: int)
 
 const Rules = preload("res://scripts/cards/battle_rules.gd")
 var rules: Rules
+var starting_counts: Array[int] = []
 var deck: Array[int] = []
 var hand: Array[int] = []
 var discard: Array[int] = []
@@ -20,9 +21,9 @@ func reset(config: Rules) -> void:
 	hand.clear()
 	discard.clear()
 	ap = 0
-	var counts := rules.counts()
-	for kind in counts.size():
-		for copy in counts[kind]:
+	starting_counts.assign(rules.counts())
+	for kind in starting_counts.size():
+		for copy in starting_counts[kind]:
 			deck.append(kind)
 	deck.shuffle()
 

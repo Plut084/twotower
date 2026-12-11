@@ -27,7 +27,7 @@ func begin_round() -> void:
 			player.deck.erase(kind)
 		opening_cards.reverse()
 		player.deck.append_array(opening_cards)
-	castles[1].hp = 25
+	castles[1].hp = 26
 	super.begin_round()
 	_training_overlay.show_info(0)
 

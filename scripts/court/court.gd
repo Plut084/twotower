@@ -12,6 +12,7 @@ const PREFS := "user://court.cfg"
 @onready var page = $Menus/Page
 var game
 var screen := ""
+var catalog_origin := "home"
 var speed := 1
 var fullscreen := false
 var hints := true
@@ -24,6 +25,7 @@ var pass_points: int
 var transition: Tween
 
 var _card_catalog := preload("res://scripts/court/card_catalog.gd").new(self)
+var _match_catalog
 var _court_pages := preload("res://scripts/court/court_pages.gd").new(self)
 
 
@@ -33,6 +35,7 @@ func _ready() -> void:
 	title_font.font_weight = 900
 	$Menus/Valley/Sky.scale = Vector2(1280,720) / $Menus/Valley/Sky.texture.get_size()
 	var model = GAME.instantiate()
+	model.prepare_front_deck()
 	rules = model.rules
 	tactics = model.tactics
 	handover_minimum = model.minimum
@@ -94,6 +97,8 @@ func nav(value: String, rect: Rect2, to: String, primary:=false):
 
 
 func show_page(next: String, animate:=true) -> void:
+	if next == "cards" and screen != "cards":
+		catalog_origin = screen
 	screen = next
 	get_tree().paused = game != null and next != "battle"
 	Engine.time_scale = SPEEDS[speed] if next == "battle" else 1.0
@@ -111,7 +116,11 @@ func show_page(next: String, animate:=true) -> void:
 		"home": _court_pages.home()
 		"pause": _court_pages.pause_menu()
 		"settings": _court_pages.settings()
-		"cards": _card_catalog.cards()
+		"cards":
+			if game:
+				_match_catalog.cards()
+			else:
+				_card_catalog.cards()
 		"guide": _court_pages.guide()
 		"quit","leave","restart": _court_pages.confirm_page(next)
 	if animate and next != "battle":
@@ -127,7 +136,10 @@ func start(training := false) -> void:
 		game.battle_requested.connect(start, CONNECT_DEFERRED)
 	game.show_details = hints
 	game.menu_requested.connect(pause_game)
+	game.catalog_requested.connect(show_page.bind("cards"))
 	$Battle.add_child(game)
+	_match_catalog = preload("res://scripts/court/card_catalog.gd").new(self)
+	_match_catalog.load_cards(game,true)
 	show_page("battle")
 
 
@@ -136,6 +148,7 @@ func drop_game() -> void:
 		$Battle.remove_child(game)
 		game.queue_free()
 		game = null
+		_match_catalog = null
 
 
 func pause_game() -> void:
@@ -153,6 +166,7 @@ func pause_game() -> void:
 
 func back() -> void:
 	match screen:
+		"cards": show_page(catalog_origin)
 		"battle": pause_game()
 		"pause": show_page("battle")
 		"home": show_page("quit")

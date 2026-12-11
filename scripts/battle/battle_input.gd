@@ -94,7 +94,7 @@ func _input(event: InputEvent) -> void:
 				var spell := battle.selected_spell()
 				if spell:
 					battle.status.text = "法术 · " + spell.instruction()
-					if not battle.slots.any(func(cell): return spell.accepts(cell, 0)):
+					if not battle.slots.any(func(cell): return battle.legal_cast(spell,cell,0)):
 						battle.status.text += " · 暂无目标"
 				else:
 					battle.status.text = "选择蓝方空格部署%s" % battle.card_name(battle.blue.hand[i])
