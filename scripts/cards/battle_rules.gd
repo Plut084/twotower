@@ -6,41 +6,91 @@ const Spell = preload("res://scripts/cards/spell.gd")
 	preload("res://resources/spells/fireball.tres"), preload("res://resources/spells/arrow_rain.tres"),
 	preload("res://resources/spells/holy_light.tres"), preload("res://resources/spells/frost.tres"),
 	preload("res://resources/spells/thunder.tres"), preload("res://resources/spells/field_aid.tres"),
-	preload("res://resources/spells/shatter.tres")
+	preload("res://resources/spells/shatter.tres"), preload("res://resources/spells/crosswind.tres"),
+	preload("res://resources/spells/holy_shield.tres")
 ]
 
 @export_group("牌库")
-@export_range(1, 30) var swordsman_count := 6
-@export_range(1, 30) var archer_count := 6
-@export_range(1, 30) var spearman_count := 6
+const SOLDIERS := 9
+const SPELLS := 6
+const DECK_FILE := "user://deck.cfg"
 @export_range(1, 8) var opening_hand := 5
-@export_range(1, 8) var draw_per_round := 2
 @export_range(1, 8) var hand_limit := 8
 @export var allow_mulligan := true
 @export var recycle := true
 
-@export_group("行动力")
-@export_range(1, 20) var starting_ap := 3
-@export_range(0, 10) var growth := 1
-@export_range(1, 20) var base_cap := 8
-@export_range(0, 10) var reserve_cap := 2
-@export_range(0, 20) var supply_cost := 2
-@export_range(0, 8) var supply_limit := 1
-@export_range(0, 20) var move_cost := 1
+@export_group("战势")
+@export_range(1, 5) var supply_cost := 2
 
-@export_group("布阵")
-## 0 表示不限时。
-@export_range(0, 300) var seconds := 0
-@export var allow_undo := true
-@export var attack_on_arrival := true
-
-var axeman_count := 0
 const AXEMAN = preload("res://resources/axeman.tres")
 
+const CAVALRY = preload("res://resources/cavalry.tres")
+const PRIEST = preload("res://resources/priest.tres")
+const EXTRA_TROOPS := [AXEMAN, CAVALRY, PRIEST]
+const EXTRA_NAMES := ["斧兵", "骑兵", "牧师"]
+
+func troop_name(kind: int) -> String:
+	return EXTRA_NAMES[kind - 3 - spells.size()]
+
+func ability(kind: int) -> String:
+	if kind == 2:
+		return "架枪 · 敌军进入相邻格时，本阶段停止主动移动。"
+	if kind < 3 or is_spell(kind):
+		return ""
+	match EXTRA_TROOPS[kind - 3 - spells.size()]:
+		AXEMAN: return "破盾 · 主动攻击敌兵前清空护盾值并移除圣盾。"
+		CAVALRY: return "奔袭 · 普通移动最多两格，可转向，不能穿过单位。"
+		PRIEST: return "祈愈 · 花 1 战势治疗其他友军 9 点，与攻击共用次数。"
+	return ""
+
 func counts() -> Array:
-	var amounts := [swordsman_count, archer_count, spearman_count]
+	# 三个基础兵种、法术、斧兵、骑兵、牧师。未携带的卡仍保留索引。
+	var amounts := [2, 2, 2]
 	for spell in spells:
-		amounts.append(spell.copies if spell else 0)
-	if axeman_count > 0:
-		amounts.append(axeman_count)
+		amounts.append([2, 1, 1, 1, 1, 0, 0, 0, 0][spell.effect])
+	amounts.append_array([1,1,1])
 	return amounts
+
+
+func is_spell(kind: int) -> bool:
+	return kind >= 3 and kind < 3 + spells.size()
+
+
+func limit(kind: int) -> int:
+	return 2 if is_spell(kind) else 3
+
+
+func total(deck: Array, magic: bool) -> int:
+	var result := 0
+	for i in deck.size():
+		if is_spell(i) == magic:
+			result += deck[i]
+	return result
+
+
+func valid(deck: Variant) -> bool:
+	if not deck is Array or deck.size() != spells.size() + 3 + EXTRA_TROOPS.size():
+		return false
+	for i in deck.size():
+		if not deck[i] is int or deck[i] < 0 or deck[i] > limit(i):
+			return false
+	return total(deck,false) == SOLDIERS and total(deck,true) == SPELLS
+
+
+func load_deck(path := DECK_FILE) -> Array:
+	var cfg := ConfigFile.new()
+	if cfg.load(path) == OK:
+		var saved = cfg.get_value("deck","counts",[])
+		if saved is Array and saved.size() == spells.size() + 4:
+			saved.append_array([0,0])
+		if valid(saved):
+			return saved
+	return counts()
+
+
+func save_deck(deck: Array, path := DECK_FILE) -> Error:
+	if not valid(deck):
+		return ERR_INVALID_DATA
+	var cfg := ConfigFile.new()
+	cfg.set_value("deck","counts",deck)
+	return cfg.save(path)

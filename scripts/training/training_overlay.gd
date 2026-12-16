@@ -6,13 +6,19 @@ const Lessons = preload("res://scripts/training/training_lessons.gd")
 
 var training: Controller
 
-var tour := 0
 
+
+const TITLES := ["破城演练","卡牌区","作战区域","战势条","蓝方专属","红方专属","双方公共"]
+const AREAS := [Rect2(994,155,256,405),Rect2(14,576,1252,133),Rect2(316,172,648,346),Rect2(294,8,692,95)]
+const PANELS := [Rect2(442,210,524,278),Rect2(378,266,524,278),Rect2(978,220,290,278),Rect2(378,136,524,278)]
+const COPY = preload("res://scripts/training/intro.gd").TEXT
+var page := -1
+var previous: Button
 var info_title: Label
 
 var info_body: Label
 
-var previous: Button
+
 
 var proceed: Button
 
@@ -47,17 +53,19 @@ func build_hud() -> void:
 	info_body.add_theme_constant_override("line_spacing",3)
 	info_title.reparent(training.briefing,false)
 	info_body.reparent(training.briefing,false)
-	previous = training.make_button("上一页",Rect2(0,0,108,42))
-	proceed = training.make_button("下一页",Rect2(0,0,136,42))
-	previous.pressed.connect(func(): show_info(tour-1))
-	proceed.pressed.connect(func(): show_info(tour+1 if tour >= 0 else Lessons.TOUR.size()))
-	for button in [previous,proceed]:
-		button.reparent(training.briefing,false)
-		training.decorate(button,button == proceed)
+	training.briefing.hide()
+	proceed = training.make_button("返回演练",Rect2(365,212,136,42))
+	proceed.pressed.connect(next_page)
+	previous = training.make_button("上一页",Rect2(23,212,108,42))
+	previous.reparent(training.briefing,false)
+	training.decorate(previous,false)
+	previous.pressed.connect(func(): show_info(true,page-1))
+	proceed.reparent(training.briefing,false)
+	training.decorate(proceed,true)
 	more = training.make_button("规则",Rect2(242,15,60,28))
 	more.add_theme_font_size_override("font_size",14)
 	more.reparent(training.coach,false)
-	more.pressed.connect(func(): show_info(-1))
+	more.pressed.connect(show_info.bind(true))
 	training.beacon.draw.connect(draw_beacon)
 	training.result.find_child("PlayAgain",true,false).text = "开始正式对战"
 
@@ -70,23 +78,39 @@ func coach_label(y: int, h: int, px: int, tint: Color) -> Label:
 	return line
 
 
-func show_info(index: int) -> void:
-	tour = index
-	training.briefing.visible = tour < Lessons.TOUR.size()
-	if training.briefing.visible:
-		var narrow := tour == 3
-		var width := 292 if narrow else 524
-		var height := 250 if narrow else 278
-		training.briefing.size = Vector2(width,height)
-		training.briefing.position = Lessons.TOUR[tour][3] if tour >= 0 else Vector2(378,210)
-		info_title.size.x = width-52
-		info_body.size = Vector2(width-52,height-143)
-		info_title.text = Lessons.TOUR[tour][0] if tour >= 0 else Lessons.STEPS[training.lesson][0]
-		info_body.text = Lessons.TOUR[tour][1] if tour >= 0 else Lessons.STEPS[training.lesson][2]
-		previous.visible = tour > 0
-		previous.position = Vector2(23,height-66)
-		proceed.position = Vector2(width-159,height-66)
-		proceed.text = "返回演练" if tour < 0 else ("开始演练" if tour == Lessons.TOUR.size()-1 else "下一页")
+func next_page() -> void:
+	if page in [0,1,4,5]:
+		show_info(true,page+1)
+	else:
+		if page == 6:
+			training.orders.show_votes()
+		show_info(false)
+
+
+func show_info(open: bool, index := -1) -> void:
+	page = index
+	training.briefing.visible = open
+	training.mask.z_index = 21 if page >= 4 else 4
+	training.beacon.z_index = 22 if page >= 4 else 9
+	training.briefing.z_index = 23 if page >= 4 else 10
+	if open:
+		# GUI 按节点顺序命中，单独提高 z_index 仍会被军令背景拦截。
+		training.briefing.move_to_front()
+		var box := Rect2(378,216,524,278)
+		if page >= 0:
+			box = PANELS[page] if page < 4 else Rect2(192,510,896,192)
+		training.briefing.position = box.position
+		training.briefing.size = box.size
+		info_title.size.x = box.size.x-52
+		info_body.size = box.size-Vector2(52,140)
+		info_title.text = TITLES[page] if page >= 0 else Lessons.STEPS[training.lesson][0]
+		info_body.text = COPY.get(info_title.text,"") if page >= 0 else Lessons.STEPS[training.lesson][2]
+		if info_body.text.is_empty():
+			info_body.text = "（介绍文字待填写）"
+		previous.visible = page in [1,2,5,6]
+		previous.position.y = box.size.y-66
+		proceed.position = box.size-Vector2(159,66)
+		proceed.text = {2:"开始演练",3:"继续",6:"继续",-1:"返回演练"}.get(page,"下一页")
 		training.briefing.queue_redraw()
 	for item in [training.phase,training.gauge,training.status,training.forecast]:
 		item.z_index = 0 if training.briefing.visible else 5
@@ -116,6 +140,8 @@ func update_coach() -> void:
 			instruction.text = "点击 D2 敌军发动攻击。"
 		else:
 			instruction.text = "点击 %s 空格，向右移动。" % training.coordinate(training.goal())
+	elif training.selected >= 0 and training.lesson == Lessons.Lesson.DEPLOY:
+		instruction.text = "蓝方只能部署在 A、B 两列。点击 B2 空格放下剑士。"
 	elif training.selected >= 0:
 		instruction.text = "放到 %s 的士兵身上。" % training.coordinate(training.goal()) if training.goal().unit else "放到 %s 空格。" % training.coordinate(training.goal())
 	instruction.modulate = Color.WHITE if warning <= 0 else Color("#ffab75")
@@ -137,10 +163,14 @@ func position_coach(box: Rect2) -> void:
 
 
 func focus_box() -> Rect2:
+	if page >= 4:
+		return training.orders.cards[page-4].get_global_rect()
+	if page >= 0:
+		return AREAS[page]
 	if training.stage not in [training.Stage.PLAN,training.Stage.EXCHANGE]:
 		return Rect2()
 	if training.briefing.visible:
-		return Lessons.TOUR[tour][2] if tour >= 0 else Rect2(640,360,1,1)
+		return Rect2(640,360,1,1)
 	if training.lesson == Lessons.Lesson.PASS or (training.lesson == Lessons.Lesson.KEEP and not training.swaps.is_empty()):
 		return training.advance.get_global_rect()
 	if training.lesson == Lessons.Lesson.DRAW:
@@ -157,7 +187,7 @@ func focus_box() -> Rect2:
 
 func draw_beacon() -> void:
 	var box := focus_box()
-	if not box.has_area() or (training.briefing.visible and tour < 0):
+	if not box.has_area() or (training.briefing.visible and page < 0):
 		return
 	var glow := 0.5 + 0.5 * sin(pulse)
 	var tint := Color("#ffca46").lerp(Color("#fff7be"),glow)

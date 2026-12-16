@@ -1,6 +1,6 @@
 extends RefCounted
 
-const Controller = preload("res://scripts/battle/battlefield.gd")
+const Controller = preload("res://scripts/front/front.gd")
 const Spell = preload("res://scripts/cards/spell.gd")
 
 var battle: Controller
@@ -9,44 +9,12 @@ const SpellFX = preload("res://scripts/presentation/spell_fx.gd")
 
 const Body = preload("res://scripts/presentation/body.gd")
 
-var crystals: Node2D
-
-var undo_button: Button
-
 var font := SystemFont.new()
 
 
 func _init(scene: Controller) -> void:
 	battle = scene
 	font.font_names = PackedStringArray(["Microsoft YaHei UI", "Noto Sans CJK SC", "PingFang SC", "sans-serif"])
-
-
-func build_hud() -> void:
-	caption("双堡对阵", Rect2(400, 28, 480, 60), 44, battle.PAPER)
-	battle.phase = caption("布阵阶段", Rect2(468, 88, 344, 25), 14, battle.MUTED)
-	caption("蓝方阵地", Rect2(328, 191, 280, 32), 23, Color("#9fdee7"))
-	caption("红方阵地", Rect2(672, 191, 280, 32), 23, Color("#ffac95"))
-	battle.castle_labels.append(caption("蓝方城堡", Rect2(45, 518, 255, 29), 17, Color("#9fdee7")))
-	battle.castle_labels.append(caption("红方城堡", Rect2(980, 518, 255, 29), 17, Color("#ffac95")))
-	battle.status = caption("", Rect2(210, 126, 860, 38), 18, battle.PAPER)
-	battle.opponent = caption("", Rect2(913, 22, 350, 36), 17, battle.PAPER)
-	battle.energy = caption("", Rect2(32, 584, 200, 34), 23, Color("#94eaff"))
-	crystals = Node2D.new()
-	crystals.name = "ActionCrystals"
-	crystals.position = Vector2(132, 632)
-	crystals.draw.connect(draw_crystals)
-	battle.get_node("HUD").add_child(crystals)
-	battle.carry = caption("", Rect2(32, 644, 200, 28), 15, battle.GOLD)
-	battle.piles = caption("", Rect2(32, 670, 200, 28), 16, battle.PAPER)
-	battle.restart = make_button("重新开局", Rect2(28, 22, 116, 38))
-	battle.restart.pressed.connect(battle.reset_match)
-	battle.supply_button = make_button("", Rect2(1040, 587, 202, 35))
-	battle.supply_button.pressed.connect(battle.buy_card)
-	undo_button = make_button("撤销上一步", Rect2(1040, 626, 202, 35))
-	undo_button.pressed.connect(battle.undo)
-	battle.advance = make_button("", Rect2(1040, 665, 202, 38))
-	battle.advance.add_theme_stylebox_override("normal", button_style(Color("#624338"), battle.GOLD))
-	battle.advance.pressed.connect(battle.confirm)
 
 
 func caption(value: String, rect: Rect2, font_size: int, color: Color, alignment := HORIZONTAL_ALIGNMENT_CENTER) -> Label:
@@ -100,55 +68,6 @@ func button_style(fill: Color, border: Color) -> StyleBoxFlat:
 	return style
 
 
-func animate_draw(first: int) -> void:
-	for i in range(first, battle.cards.size()):
-		var card := battle.cards[i]
-		card.pivot_offset = card.size * 0.5
-		card.scale = Vector2(0.25, 0.8)
-		var deal := card.create_tween()
-		deal.tween_interval((i - first) * 0.035)
-		deal.tween_property(card, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-
-
-func draw_crystals() -> void:
-	var capacity: int = battle.blue.base + battle.blue.reserve
-	var spacing := minf(19, 180.0 / capacity)
-	var width := spacing * 0.39
-	for i in capacity:
-		var x := (i - (capacity - 1) * 0.5) * spacing
-		var tint := Color("#63ddff") if i < battle.blue.base else battle.GOLD
-		var points := PackedVector2Array([Vector2(x,-9),Vector2(x+width,0),Vector2(x,9),Vector2(x-width,0)])
-		crystals.draw_colored_polygon(points, tint if i < battle.blue.ap else Color("#414160"))
-		if i < battle.blue.ap:
-			crystals.draw_colored_polygon([points[0], points[1], points[2]], tint.darkened(0.33))
-			crystals.draw_line(Vector2(x,-6),Vector2(x-width*0.6,0),battle.PAPER,1.5)
-
-
-func refresh_ui() -> void:
-	crystals.queue_redraw()
-	battle.phase.text = "第 %d 回合  ·  %s" % [battle.round_number, ["起手换牌","布阵阶段","交战中","对局结束"][battle.stage]]
-	battle.energy.text = "行动力  %d / %d" % [battle.blue.ap, battle.blue.base + battle.blue.reserve]
-	battle.carry.text = "基础 %d   继承 %d   可留 %d" % [battle.blue.base, battle.blue.reserve, mini(battle.blue.ap, battle.rules.reserve_cap)]
-	battle.piles.text = "牌库 %d   弃牌 %d" % [battle.blue.deck.size(), battle.blue.discard.size()]
-	battle.opponent.text = "红方手牌 %d   ·   基础行动力 %d" % [battle.red.hand.size(), battle.red.base]
-	battle.supply_button.text = "补给 +1 张  ·  %d 费" % battle.rules.supply_cost
-	battle.supply_button.disabled = battle.stage != battle.Stage.PLAN or not battle.blue.can_supply(battle.reserved_spaces())
-	battle.supply_button.tooltip_text = "每回合最多 %d 次，已用 %d 次。为可撤销的部署预留手牌位置。" % [battle.rules.supply_limit, battle.blue.supplies]
-	undo_button.disabled = battle.stage != battle.Stage.PLAN or battle.history.is_empty() or not battle.rules.allow_undo
-	battle.restart.disabled = battle.stage == battle.Stage.BATTLE
-	battle.advance.disabled = battle.stage == battle.Stage.BATTLE
-	battle.advance.text = ["保留全部" if battle.swaps.is_empty() else "更换 %d 张" % battle.swaps.size(), "结束回合", "结算中", "再来一局"][battle.stage]
-	for card in battle.cards:
-		battle.get_node("HUD").remove_child(card)
-		card.queue_free()
-	battle.cards.clear()
-	for i in battle.blue.hand.size():
-		add_card(i)
-	for slot in battle.slots:
-		slot.available = battle.valid_destination(slot)
-	battle._spell_targeting.refresh_markers()
-
-
 func add_card(i: int) -> void:
 	var kind: int = battle.blue.hand[i]
 	var card := make_card_face(kind, i in battle.swaps or battle.selected == i, i in battle.swaps)
@@ -177,7 +96,7 @@ func make_card_face(kind: int, marked := false, swapping := false) -> Panel:
 		emblem.icon = data.effect
 		portrait = emblem
 		portrait.position = Vector2(44, 55)
-		detail = data.summary()
+		detail = data.card_preview()
 	else:
 		var body := Body.new()
 		body.kind = kind

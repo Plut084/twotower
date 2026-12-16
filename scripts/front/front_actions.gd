@@ -4,6 +4,7 @@ const Controller = preload("res://scripts/front/front.gd")
 const Spell = preload("res://scripts/cards/spell.gd")
 const Tactics = preload("res://scripts/cards/tactics.gd")
 
+const O = preload("res://scripts/front/front_orders.gd")
 var front: Controller
 
 
@@ -21,7 +22,7 @@ func play_card(index:int, cell, landing_cell = null) -> void:
 		cell = front.dash_origin
 	if not front.card_target(kind,cell):
 		return
-	var action := front.effect_of(kind) if front.friendly_use(kind,cell) else Tactics.NONE
+	var action := front.effect_of(kind) if front.uses_attachment_or_command(kind,cell) else Tactics.NONE
 	var spell := front.types[kind] as Spell
 	var wind := spell != null and spell.effect == Spell.Effect.WIND and action == Tactics.NONE
 	if action == Tactics.DASH or wind:
@@ -34,7 +35,8 @@ func play_card(index:int, cell, landing_cell = null) -> void:
 			return
 	player.hand.pop_at(index)
 	front.resolving_cost = front.target_cost(kind,cell)
-	front.orders.consume(front.side,front.Orders.COMMAND if action != Tactics.NONE else front.direct_order(kind))
+	if action != Tactics.NONE or spell:
+		front.orders.consume(front.side,O.COMMAND if action != Tactics.NONE else O.CAST)
 	front.stage = front.Stage.BATTLE
 	front.clear_selection()
 	front.refresh_ui()
@@ -44,6 +46,8 @@ func play_card(index:int, cell, landing_cell = null) -> void:
 		title = "%s%s  ·  %s  ·  %s" % ["蓝方" if front.side == 0 else "红方","附着" if is_spell else "指令",Tactics.TITLES[action],front.coordinate(cell)]
 	front.banner.present(front.side, title, front.banner.windup_seconds + (front.magic.cast_seconds if is_spell and action == Tactics.NONE else 0.54))
 	front.marked_cell = cell
+	if spell and spell.effect == Spell.Effect.FIELD_AID and action == Tactics.NONE:
+		front.marked_aid = spell
 	var cue := front.create_tween()
 	cue.tween_method(func(t: float):
 		front.mark_progress = t
@@ -51,14 +55,33 @@ func play_card(index:int, cell, landing_cell = null) -> void:
 	, 0.0, 1.0, front.banner.windup_seconds)
 	await cue.finished
 	front.marked_cell = null
+	front.marked_aid = null
 	front.overlay.queue_redraw()
 	if action != Tactics.NONE:
 		var point: Vector2 = cell.to_global(Vector2(22,17))
 		front.get_node("PixelField/Effects").popup(point,Tactics.TITLES[action],Tactics.COLORS[action])
-		if action == Tactics.DASH:
+		if action == Tactics.JUDGMENT:
+			var loss: int = cell.unit.shield
+			if cell.unit.boon == Tactics.BLESS:
+				cell.unit.set_boon(Tactics.NONE)
+			cell.unit.hit()
+			front.get_node("PixelField/Effects").popup(point + Vector2(0,24),"生命 -%d" % loss,Tactics.COLORS[action])
+			await front.apply_damage({cell.unit:loss},true)
+		elif action == Tactics.DASH:
 			await move_piece(cell,landing_cell)
+			check_guard(landing_cell)
 		else:
-			cell.unit.set_boon(action)
+			if action == Tactics.CLEANSE:
+				cell.unit.cleanse()
+			elif action == Tactics.SEAL:
+				cell.unit.sealed = true
+				cell.unit.refresh()
+			elif action == Tactics.GUARD:
+				cell.unit.add_shield(front.shield_amount(Tactics.GUARD_SHIELD))
+			else:
+				cell.unit.set_boon(action)
+				if action == Tactics.ICE_ARMOR:
+					cell.unit.add_shield(front.shield_amount(Tactics.ARMOR_SHIELD))
 			var glow := front.create_tween()
 			glow.tween_property(cell.unit,"modulate",Color(Tactics.COLORS[action]*1.5,1.0),0.18)
 			glow.tween_property(cell.unit,"modulate",Color.WHITE,0.32)
@@ -71,12 +94,18 @@ func play_card(index:int, cell, landing_cell = null) -> void:
 		player.discard.append(kind)
 		front.card_discarded.emit(front.side,kind,landing_cell.to_global(Vector2(22,17)))
 	elif front.types[kind] is Spell:
-		front.queue_cast(front.side,kind,cell)
-		await front.resolve_spells()
+		await front.cast_spell(kind,cell)
 		await front.get_tree().create_timer(0.22, false).timeout
 	else:
 		front.deploy(cell,kind)
-		front.newly_deployed[cell.unit] = true
+		# 新兵始终不能攻击。值只标记是否获准立即行军。
+		front.newly_deployed[cell.unit] = front.orders.active(front.side,O.DRUM)
+		if front.orders.active(front.side,O.CONSCRIPT):
+			cell.unit.hp -= 8
+		cell.unit.add_shield(front.recruit_shield())
+		if front.orders.active(front.side,O.REGROUP) and front.can_draw(player):
+			player.draw_cards(1)
+		front.orders.consume(front.side,O.RECRUIT)
 		front.overlay.queue_redraw()
 		var landing := front.create_tween()
 		cell.unit.position.y -= 13
@@ -89,39 +118,66 @@ func play_card(index:int, cell, landing_cell = null) -> void:
 
 
 func order(origin, target) -> void:
+	if target != front.castles[1-front.side] and front.can_pray(origin,target):
+		front.spent_attack[origin.unit] = true
+		front.resolving_cost = Tactics.PRAYER_COST
+		front.stage = front.Stage.BATTLE
+		front.clear_selection()
+		front.refresh_ui()
+		var gain := mini(front.healing(Tactics.PRAYER_HEAL),target.unit.stats.max_hp-target.unit.hp)
+		front.banner.present(front.side,"牧师祈愈 · " + front.coordinate(target),0.65)
+		origin.unit.strike()
+		await front.magic.play(preload("res://resources/spells/holy_light.tres"),[target])
+		front.orders.consume(front.side,O.HEAL)
+		target.unit.hp += gain
+		target.unit.refresh()
+		front.get_node("PixelField/Effects").popup(target.unit.to_global(Vector2(0,-9)),"祈愈 +%d" % gain,Color("#9effb9"))
+		front.commit(Tactics.PRAYER_COST)
+		return
 	var attacking := front.can_strike(origin,target)
 	if not attacking and (target == front.castles[1-front.side] or not front.can_step(origin, target)):
 		return
 	var unit = origin.unit
-	front.resolving_cost = front.strike_cost if attacking else front.step_price()
-	if not attacking:
-		front.orders.consume(front.side,front.Orders.MOVE)
-	var power := front.strike_power(unit)
-	front.resolving_siege = target == front.castles[1-front.side] and target.hp <= power
+	var siege: bool = target == front.castles[1-front.side]
+	front.resolving_cost = front.attack_price(siege) if attacking else front.step_price(origin)
+	var power := front.strike_power(unit,target) if attacking else 0
+	front.resolving_siege = siege and target.hp <= power
 	front.stage = front.Stage.BATTLE
 	front.clear_selection()
 	front.refresh_ui()
 	if attacking:
-		var siege: bool = target == front.castles[1-front.side]
+		var sacrifice := siege and front.orders.active(front.side,O.SACRIFICE)
 		var defender = target if siege else target.unit
 		var point: Vector2 = defender.to_global(Vector2(0,196) if siege else Vector2(0,-9))
 		var gust: bool = not siege and unit.boon == Tactics.GUST
 		var landing = front.retreat_cell(target) if gust else null
-		if gust and not landing:
-			power += Tactics.WALL_BONUS
+		var arcs := front.lightning_targets(origin,target,power) if not siege else []
 		var damage := {defender:power}
 		var counter := not siege and front.can_counter(target, origin)
 		if not siege:
 			front.status.text = front.combat_preview(origin, target)
 			if unit.breaks_shield() and defender.shielded():
-				defender.set_boon(Tactics.NONE)
+				defender.strip_shields()
 				front.get_node("PixelField/Effects").popup(point + Vector2(0,24),"破盾",Tactics.COLORS[Tactics.SUNDER])
 		if counter:
 			damage[unit] = front.counter_power(origin, target)
 			defender.strike()
+			front.orders.consume(defender.team,O.COUNTER)
+		front.orders.consume(front.side,O.SIEGE if siege else O.ATTACK,front._front_targeting.attack_distance(origin,target) >= 2)
 		front.spent_attack[unit] = true
 		unit.strike()
 		await front.get_node("PixelField/Effects").play(unit.to_global(Vector2(0,-9)),point,power,defender,unit if counter else null,damage.get(unit,0))
+		if not siege and defender.boon == Tactics.ICE_ARMOR:
+			defender.set_boon(Tactics.NONE)
+			unit.frozen = maxi(1,unit.frozen)
+			unit.frozen_during_attack = true
+			unit.refresh()
+			front.get_node("PixelField/Effects").popup(unit.to_global(Vector2(0,10)),"冰甲冻结",Tactics.COLORS[Tactics.ICE_ARMOR])
+		for other in arcs:
+			damage[other.unit] = Tactics.LIGHTNING_SPLASH
+			other.unit.hit()
+			var loss: int = other.unit.incoming(Tactics.LIGHTNING_SPLASH)
+			front.get_node("PixelField/Effects").popup(other.unit.to_global(Vector2(0,-9)), "抵挡" if loss == 0 else "雷霆 -%d" % loss,Tactics.COLORS[Tactics.LIGHTNING])
 		if not siege and unit.boon == Tactics.VOLLEY:
 			for other in front.splash_targets(target):
 				damage[other.unit] = front.tactics.volley_damage
@@ -132,19 +188,40 @@ func order(origin, target) -> void:
 			defender.frozen = maxi(defender.frozen,front.tactics.freeze_duration)
 			defender.refresh()
 			front.get_node("PixelField/Effects").popup(point+Vector2(0,30),"冻结",Tactics.COLORS[Tactics.ICE])
+		if not siege and unit.boon == Tactics.PIN:
+			defender.rooted = true
+			defender.refresh()
+			front.get_node("PixelField/Effects").popup(point+Vector2(0,24),"定身",Tactics.COLORS[Tactics.PIN])
 		if not siege and unit.boon == Tactics.WOUND:
 			defender.healing_blocked = true
 			defender.refresh()
-		if unit.boon == Tactics.FIRE or (counter and unit.boon == Tactics.SUPPORT) or (not siege and unit.boon in [Tactics.ICE,Tactics.VOLLEY,Tactics.SUNDER,Tactics.WOUND,Tactics.GUST]):
+		if unit.boon == Tactics.FIRE or (counter and unit.boon == Tactics.SUPPORT) or (not siege and unit.boon in [Tactics.PIN,Tactics.ICE,Tactics.VOLLEY,Tactics.SUNDER,Tactics.WOUND,Tactics.GUST,Tactics.LIGHTNING]):
 			unit.set_boon(Tactics.NONE)
 		await front.apply_damage(damage)
+		if sacrifice:
+			front.get_node("PixelField/Effects").popup(unit.to_global(Vector2(0,-9)),"生命 −8",front.GOLD)
+			await front.apply_damage({unit:8},true)
 		if gust and target.unit and landing and not landing.unit:
 			await move_piece(target,landing)
 		front.commit(front.resolving_cost)
 	else:
+		var path := front._front_targeting.step_path(origin,target)
+		if unit.shield > 0 and front.orders.active(front.side,O.HEAVY):
+			unit.add_shield(front.shield_amount(5))
+		front.orders.consume(front.side,O.MOVE,unit.shield > 0)
 		front.moved[unit] = true
-		await move_piece(origin,target)
+		for dest in path:
+			await move_piece(origin,dest)
+			origin = dest
+		check_guard(target)
 		front.commit(front.resolving_cost)
+
+
+func check_guard(cell) -> void:
+	if front._front_targeting.guarded(cell,cell.unit.team):
+		cell.unit.rooted = true
+		cell.unit.refresh()
+		front.get_node("PixelField/Effects").popup(cell.to_global(Vector2(0,-9)),"架枪 · 止步",front.GOLD)
 
 
 func move_piece(origin,target) -> void:

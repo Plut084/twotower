@@ -5,7 +5,22 @@ const Stats = preload("res://scripts/cards/stats.gd")
 var stats: Stats
 var team: int
 var frozen := 0
+var rooted := false
 var healing_blocked := false
+var sealed := false
+var shield := 0
+var frozen_during_attack := false
+
+func has_debuff() -> bool:
+	return rooted or frozen > 0 or healing_blocked or sealed
+
+func cleanse() -> void:
+	rooted = false
+	frozen = 0
+	frozen_during_attack = false
+	healing_blocked = false
+	sealed = false
+	refresh()
 
 func can_heal() -> bool:
 	return not healing_blocked and hp < stats.max_hp
@@ -22,13 +37,34 @@ func breaks_shield() -> bool:
 	return stats == preload("res://resources/axeman.tres") or boon == Tactics.SUNDER
 
 func shielded() -> bool:
-	return boon in [Tactics.GUARD, Tactics.BLESS]
+	return shield > 0 or boon == Tactics.BLESS
+
+func shield_gain(amount: int) -> int:
+	return mini(amount, Tactics.SHIELD_CAP - shield)
+
+func add_shield(amount: int) -> void:
+	shield += shield_gain(amount)
+	refresh()
+
+func strip_shields() -> void:
+	shield = 0
+	if boon == Tactics.BLESS:
+		set_boon(Tactics.NONE)
+	refresh()
+
+func shield_after(amount: int) -> int:
+	return shield if boon == Tactics.BLESS else maxi(0, shield - amount)
 
 func incoming(amount: int) -> int:
-	match boon:
-		Tactics.GUARD: return maxi(0, amount - Tactics.GUARD_REDUCTION)
-		Tactics.BLESS: return 0
-	return amount
+	return 0 if boon == Tactics.BLESS else maxi(0, amount - shield)
+
+func take_damage(amount: int) -> void:
+	if amount <= 0:
+		return
+	hp = maxi(0, hp - incoming(amount))
+	shield = shield_after(amount)
+	if boon == Tactics.BLESS:
+		set_boon(Tactics.NONE)
 
 func setup(kind: int, side: int, data: Resource) -> void:
 	stats = data
@@ -50,6 +86,8 @@ func setup(kind: int, side: int, data: Resource) -> void:
 func refresh() -> void:
 	$Skeleton2D.modulate = Color("#75dfff") if frozen > 0 else Color.WHITE
 	$Vitals.text = "%d / %d" % [hp, stats.max_hp]
+	if shield > 0:
+		$Vitals.text = "%d +%d" % [hp,shield]
 	$Vitals.add_theme_color_override("font_color", Color("#ffac8f") if hp * 3 <= stats.max_hp else Color("#f4f9ff"))
 	queue_redraw()
 
@@ -81,7 +119,15 @@ func _draw() -> void:
 		diamond(15,-13,7,8,INK)
 		diamond(15,-13,6,7,color)
 		diamond(15,-13,5,6,INK)
-		draw_string(ThemeDB.fallback_font,Vector2(10,-10),["守","援","","火","齐","盾","冰","破","禁","风"][boon],HORIZONTAL_ALIGNMENT_CENTER,10,9,color)
+		draw_string(ThemeDB.fallback_font,Vector2(10,-10),["守","援","","火","齐","盾","冰","破","禁","风","甲","雷","","","牵",""][boon],HORIZONTAL_ALIGNMENT_CENTER,10,9,color)
+	if rooted:
+		block(-10,-3,20,2,GOLD)
+		for x in [-10,7]:
+			block(x,-5,3,5,GOLD)
+	if sealed:
+		diamond(-14,-2,5,4,INK)
+		draw_line(Vector2(-16,-4),Vector2(-12,0),Tactics.COLORS[Tactics.SEAL],1.5)
+		draw_line(Vector2(-16,0),Vector2(-12,-4),Tactics.COLORS[Tactics.SEAL],1.5)
 	if healing_blocked:
 		block(-17,-8,7,2,Color("#dc82b6"))
 		block(-15,-10,2,6,Color("#dc82b6"))
@@ -94,6 +140,9 @@ func _draw() -> void:
 	block(-4, -4, 3, 5, INK)
 	block(2, -4, 3, 5, INK)
 	block(-17, 2, 34, 4, INK)
+	if shield > 0:
+		block(-17,0,34,3,INK)
+		block(-16,1,roundi(32.0*shield/Tactics.SHIELD_CAP),1,Color("#96efff"))
 	if stats:
 		var width := maxi(1, roundi(32.0 * hp / stats.max_hp)) if hp > 0 else 0
 		block(-16, 3, width, 2, TEAM_COLOR[team] if hp * 3 > stats.max_hp else Color("#ffb457"))

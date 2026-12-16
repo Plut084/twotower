@@ -2,73 +2,263 @@ extends RefCounted
 
 const Controller = preload("res://scripts/front/front.gd")
 const Spell = preload("res://scripts/cards/spell.gd")
+const T = preload("res://scripts/cards/tactics.gd")
 
 var front: Controller
+var best: Dictionary
+var best_score: int
+var allies: Array
+var enemies: Array
 
 
 func _init(scene: Controller) -> void:
 	front = scene
 
 
+# 每次结算后重新评估。战势归零仍能行动，只有透支才会交权。
+func consider(action: Dictionary, value: int, cost: int) -> void:
+	var score := value - cost * 2 + mini(0, front.after_cost(cost)) * 3
+	if score > best_score:
+		best_score = score
+		best = action
+
+
 func choose_enemy_action() -> Dictionary:
-	for origin in front.army(1):
-		for cell in [front.castles[0]] + front.army(0):
-			if front.can_strike(origin,cell):
-				if front.balance > 0 and origin.unit.boon == front.Tactics.NONE and cell != front.castles[0] and cell.unit.hp > origin.unit.stats.attack:
-					for i in front.red.hand.size():
-						var k: int = front.red.hand[i]
-						var action := front.effect_of(k)
-						if action == front.Tactics.WOUND and not cell.unit.healing_blocked and front.friendly_cost(k) <= front.balance:
-							return {"card":i,"cell":origin,"aid_attachment":true}
-						if front.target_cost(k,origin) > front.balance or not front.card_target(k,origin):
-							continue
-						if action == front.Tactics.GUST and not front.retreat_cell(cell):
-							return {"card":i,"cell":origin}
-						if action == front.Tactics.SUNDER and cell.unit.shielded() and not origin.unit.breaks_shield():
-							return {"card":i,"cell":origin}
-						if action in [front.Tactics.FIRE,front.Tactics.ICE] or (action == front.Tactics.VOLLEY and not front.splash_targets(cell).is_empty()) or (action in [front.Tactics.GUARD,front.Tactics.SUPPORT,front.Tactics.BLESS] and front.can_counter(cell,origin)):
-							return {"card":i,"cell":origin}
-				return {"origin":origin,"cell":cell}
+	best = {}
+	best_score = 0
+	allies = front.army(1)
+	enemies = front.army(0)
+	var castle = front.castles[0]
+	for origin in allies:
+		if front.can_strike(origin,castle):
+			var power := front.strike_power(origin.unit,castle)
+			if power >= castle.hp:
+				return {"origin":origin,"cell":castle}
+			var score := 24 + power * 2
+			if front.orders.active(1,front.Orders.SACRIFICE):
+				score -= 16 + (32 + origin.unit.stats.attack if origin.unit.hp <= 8 else 0)
+			consider({"origin":origin,"cell":castle},score,front.attack_price(true))
+		for target in enemies:
+			if front.can_strike(origin,target):
+				consider({"origin":origin,"cell":target}, strike_value(origin,target), front.attack_price())
+		for ally in allies:
+			if front.can_pray(origin,ally):
+				var gain := mini(front.healing(T.PRAYER_HEAL),ally.unit.stats.max_hp-ally.unit.hp)
+				consider({"origin":origin,"cell":ally},gain*3,T.PRAYER_COST)
+		for dest in front.slots:
+			if front.can_step(origin,dest):
+				consider({"origin":origin,"cell":dest}, move_value(origin,dest,front.step_price(origin)), front.step_price(origin))
+
+	var seen := {}
 	for index in front.red.hand.size():
 		var kind: int = front.red.hand[index]
-		var spell := front.types[kind] as Spell
-		if spell:
-			if spell.effect == Spell.Effect.WIND:
-				for enemy in front.army(0):
-					for landing in front.landing_cells(kind,enemy):
-						return {"card":index,"cell":enemy,"landing":landing}
-				continue
-			if spell.effect == Spell.Effect.FIELD_AID or not spell.supports_attachment():
-				var target = front._round_opponent.enemy_spell_target(spell)
-				if target:
-					return {"card":index,"cell":target}
-				continue
-			for cell in front.slots:
-				if front.card_target(kind,cell) and not front.friendly_use(kind,cell):
-					return {"card":index,"cell":cell}
-	for origin in front.army(1):
-		for cell in front.slots:
-			if front.can_step(origin,cell) and front.coords(cell).x < front.coords(origin).x:
-				return {"origin":origin,"cell":cell}
-	for index in front.red.hand.size():
-		var kind: int = front.red.hand[index]
-		if front.types[kind] is Spell:
+		if seen.has(kind):
 			continue
-		for col in [4,5]:
-			for cell in front.slots:
-				if not cell.unit and front.coords(cell).x == col and front.card_target(kind,cell):
-					return {"card":index,"cell":cell}
-	for i in front.red.hand.size():
-		var kind: int = front.red.hand[i]
-		for ally in front.army(1):
-			if not front.friendly_use(kind,ally) or not front.card_target(kind,ally):
-				continue
-			if kind == front.Tactics.DASH:
-				for dest in front.dash_cells(ally):
-					if front.coords(dest).x < front.coords(ally).x:
-						return {"card":i,"cell":ally,"landing":dest}
-			else:
-				return {"card":i,"cell":ally}
+		seen[kind] = true
+		for cell in front.slots:
+			if front.effect_of(kind) == T.WOUND and not front.orders.active(1,front.Orders.BAN) and front.ready_unit(cell) and not cell.unit.sealed and cell.unit.boon == T.NONE:
+				var cost := front.attachment_or_command_cost(kind)
+				consider({"card":index,"cell":cell,"aid_attachment":true},command_value(T.WOUND,cell,cost),cost)
+			if front.card_target(kind,cell):
+				evaluate_card(index,kind,cell)
 	if front.can_draw(front.red):
-		return {"draw":true}
-	return {}
+		consider({"draw":true}, 14 if front.red.hand.size() < 2 else 10, front.supply_price())
+	return best
+
+
+func damage_value(unit, power: int, pierce := false) -> int:
+	var loss: int = power if pierce else unit.incoming(power)
+	var value := mini(loss,unit.hp) * 2
+	if loss >= unit.hp:
+		value += 32 + unit.stats.attack
+	elif pierce:
+		value += unit.shield
+	else:
+		value += unit.shield - unit.shield_after(power)
+	if unit.boon == T.BLESS:
+		value += 12
+	return value
+
+
+func threatens_castle(cell) -> bool:
+	return cell.unit.frozen == 0 and front._front_targeting.in_reach(cell,6-front.coords(cell).x)
+
+
+func strike_value(origin,target) -> int:
+	var unit = origin.unit
+	var power := front.strike_power(unit,target)
+	var value := 12 + damage_value(target.unit,power,unit.breaks_shield())
+	if threatens_castle(target):
+		value += 20
+	if front.can_counter(target,origin):
+		value -= damage_value(unit,front.counter_power(origin,target))
+	if unit.boon == T.VOLLEY:
+		for other in front.splash_targets(target):
+			value += damage_value(other.unit,front.tactics.volley_damage)
+	for other in front.lightning_targets(origin,target,power):
+		value += damage_value(other.unit,T.LIGHTNING_SPLASH)
+	return value
+
+
+func distance(a,b) -> int:
+	return front._front_targeting.distance(a,b)
+
+
+func move_value(origin,dest,cost: int) -> int:
+	var targeting = front._front_targeting
+	var progress := front.coords(origin).x - front.coords(dest).x
+	var value := progress * 14
+	var can_attack := front.ready_unit(origin) and not front.spent_attack.has(origin.unit) and cost <= front.balance
+	var siege: bool = targeting.in_reach(origin,front.coords(dest).x+1)
+	if siege and can_attack and front.strike_power(origin.unit,front.castles[0],dest) >= front.castles[0].hp:
+		return 10000
+	if targeting.in_reach(origin,front.coords(origin).x+1) and not siege:
+		value -= 30
+	var opportunity := 0
+	for enemy in enemies:
+		var d := distance(dest,enemy)
+		var exposed: bool = enemy.unit.frozen == 0 and targeting.in_reach(enemy,d)
+		if exposed:
+			value -= 9
+		elif front.can_counter(enemy,origin):
+			value += 8
+		if targeting.in_reach(origin,d) and not targeting.in_reach(origin,distance(origin,enemy)):
+			var bonus := 18 if can_attack else 6
+			if threatens_castle(enemy):
+				bonus += 25
+			opportunity = maxi(opportunity,bonus)
+	return value + opportunity
+
+
+func deployment_value(kind: int,cell) -> int:
+	var pos := front.coords(cell)
+	var value := 24 if allies.is_empty() else 16
+	value += front.recruit_shield()
+	if front.orders.active(1,front.Orders.CONSCRIPT):
+		value -= 8
+	if front.orders.active(1,front.Orders.REGROUP) or front.orders.active(1,front.Orders.DRUM):
+		value += 5
+	if pos.x == (5 if kind == 1 or front.types[kind] == front.Rules.PRIEST else 4):
+		value += 5
+	for ally in allies:
+		if front.coords(ally).y == pos.y:
+			value -= 5
+	for enemy in enemies:
+		if front.coords(enemy).y == pos.y:
+			value += 9 if threatens_castle(enemy) else 3
+		if enemy.unit.frozen == 0 and front._front_targeting.in_reach(enemy,distance(enemy,cell)):
+			value -= 7
+	return value
+
+
+func evaluate_card(index: int,kind: int,cell) -> void:
+	var spell := front.types[kind] as Spell
+	var cost := front.target_cost(kind,cell)
+	var action := {"card":index,"cell":cell}
+	if front.uses_attachment_or_command(kind,cell):
+		var effect := front.effect_of(kind)
+		if effect == T.DASH:
+			for dest in front.dash_cells(cell):
+				consider({"card":index,"cell":cell,"landing":dest},move_value(cell,dest,cost)-5,cost)
+		else:
+			consider(action,command_value(effect,cell,cost),cost)
+	elif not spell:
+		consider(action,deployment_value(kind,cell),cost)
+	elif spell.effect == Spell.Effect.WIND:
+		for dest in front.landing_cells(kind,cell):
+			var gain := 0
+			for ally in allies:
+				if front.can_counter(cell,ally) and not front._front_targeting.in_reach(cell,distance(dest,ally)):
+					gain += 12
+				if front.ready_unit(ally) and not front.spent_attack.has(ally.unit) and front._front_targeting.in_reach(ally,distance(dest,ally)) and not front.can_strike(ally,cell):
+					gain += 18
+			consider({"card":index,"cell":cell,"landing":dest},gain,cost)
+	else:
+		consider(action,spell_value(spell,cell),cost)
+
+
+func spell_value(spell: Spell,cell) -> int:
+	var value := 0
+	var cells := front.affected_slots(spell,cell)
+	var priority = front.aid_target(spell,cells)
+	for target in cells:
+		var unit = target.unit
+		if not unit:
+			continue
+		if spell.heals():
+			if spell.accepts(target,1):
+				value += 2 * mini(front.healing(spell.power,target == priority),unit.stats.max_hp-unit.hp) + front.overflow(spell,unit)
+		elif spell.effect == Spell.Effect.HOLY_SHIELD:
+			value += protection_value(target)
+		elif spell.effect == Spell.Effect.FROST:
+			if unit.frozen < spell.power:
+				value += unit.stats.attack + (35 if threatens_castle(target) else 5)
+		else:
+			value += damage_value(unit,spell.damage_to(unit))
+			if threatens_castle(target):
+				value += 20
+	return value
+
+
+func protection_value(cell) -> int:
+	var value := 0
+	for enemy in enemies:
+		if front.can_counter(enemy,cell):
+			value = maxi(value,30 if cell.unit.incoming(enemy.unit.stats.attack) >= cell.unit.hp else 14)
+	return value
+
+
+func command_value(effect: int,cell,cost: int) -> int:
+	var unit = cell.unit
+	match effect:
+		T.JUDGMENT:
+			return mini(unit.shield,unit.hp)*2 + (50 if unit.shield >= unit.hp else 0)
+		T.CLEANSE:
+			return 30 if unit.frozen or unit.rooted else 14
+		T.SEAL:
+			return 7
+		T.GUARD,T.ICE_ARMOR:
+			return mini(protection_value(cell),unit.shield_gain(front.shield_amount(T.GUARD_SHIELD))*3)
+	if cost > front.balance:
+		return 0
+	if effect == T.FIRE and front.can_strike(cell,front.castles[0]):
+		return 10000 if unit.stats.attack + front.tactics.fire_damage >= front.castles[0].hp else 55
+	var value := 0
+	for target in enemies:
+		if not front.can_strike(cell,target):
+			continue
+		var defender = target.unit
+		var power: int = unit.stats.attack
+		var base := strike_value(cell,target)
+		var gain := 0
+		match effect:
+			T.FIRE,T.LIGHTNING,T.GUST:
+				if effect == T.GUST and front.retreat_cell(target):
+					continue
+				var bonus := T.WALL_BONUS
+				if effect == T.FIRE:
+					bonus = front.tactics.fire_damage
+				elif effect == T.LIGHTNING:
+					bonus = T.LIGHTNING_BONUS
+				gain = damage_value(defender,power+bonus,unit.breaks_shield()) - damage_value(defender,power,unit.breaks_shield())
+			T.SUNDER:
+				if not unit.breaks_shield():
+					gain = damage_value(defender,power,true) - damage_value(defender,power)
+			T.VOLLEY:
+				for other in front.splash_targets(target):
+					gain += damage_value(other.unit,front.tactics.volley_damage)
+			T.PIN:
+				if not defender.rooted and defender.incoming(power) < defender.hp:
+					gain = 14 if defender.stats == front.Rules.CAVALRY else 8
+			T.WOUND:
+				if not defender.healing_blocked and defender.incoming(power) < defender.hp:
+					gain = 9
+			T.ICE:
+				if defender.frozen == 0 and defender.incoming(power) < defender.hp:
+					gain = 12
+			T.SUPPORT:
+				if front.can_counter(target,cell):
+					gain = damage_value(unit,defender.stats.attack) - damage_value(unit,maxi(0,defender.stats.attack-front.tactics.support_reduction))
+		if gain > 0:
+			value = maxi(value,base+gain-6)
+	return value

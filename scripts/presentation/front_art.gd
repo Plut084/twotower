@@ -1,5 +1,7 @@
 @tool
-extends "res://scripts/presentation/pixel_field.gd"
+extends "res://scripts/presentation/pixel_art.gd"
+
+const SKY = preload("res://assets/textures/valley.png")
 
 const CRESTS := [preload("res://assets/textures/blue_crest.png"), preload("res://assets/textures/red_crest.png")]
 

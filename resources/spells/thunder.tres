@@ -6,4 +6,5 @@
 script = ExtResource("1")
 effect = 4
 cost = 3
+attachment_cost = 1
 power = 9

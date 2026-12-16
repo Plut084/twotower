@@ -56,7 +56,8 @@ func heading(title: String) -> void:
 func settings() -> void:
 	court.frame(Rect2(254,106,772,508))
 	court.label(court.page,"游 戏 设 置",Rect2(264,143,752,52),32,court.GOLD)
-	var values := [["窗口模式","全屏模式"][int(court.fullscreen)],["慢速  ×0.75","标准  ×1","快速  ×1.5"][court.speed],"开启" if court.hints else "关闭"]
+	var speed_label := "%s  ×%.1f" % [["慢速","标准","快速"][court.speed],court.SPEEDS[court.speed]]
+	var values := [["窗口模式","全屏模式"][int(court.fullscreen)],speed_label,"开启" if court.hints else "关闭"]
 	for i in 3:
 		var y := 228 + 88*i
 		court.label(court.page,["显示模式","战斗速度","悬停详情"][i],Rect2(320,y,360,32),21,court.PAPER,HORIZONTAL_ALIGNMENT_LEFT)
@@ -74,8 +75,9 @@ func guide() -> void:
 		["部署与行军","部署在己方后两列，须与敌兵至少相隔 2 格（按横竖步数）。新兵下次接权可移动、攻击各一次。"],
 		["攻击与反击","点击己方单位再选目标。射程内会免费反击，伤害同时结算。冻结可阻止反击。"],
 		["战术指令","坚守和援射花 %d 战势，突进花 %d 战势并需选落点。右键取消，主动让权给对方 %d 点。" % [court.tactics.command_cost,court.tactics.dash_cost,court.pass_points]],
-		["法术附着","直施和附着分别计费，指向目标可预览。圣光优先治疗；强化不可叠加，最迟在己方下次行动结束时失效。"]]
+		["法术附着","直施和附着分别计费，指向目标可预览。圣光对敌封魔，圣盾术对敌圣裁。封魔永久阻止新法术附着，仍可接受士兵指令。"],
+		["军令翻牌","公共位须双方同意。即时军令立刻结算，公共专属各一次，战场军令持续整轮。"]]
 	for i in chapters.size():
-		var y := 150 + i*70
+		var y := 142 + i*63
 		court.label(court.page,"◆  "+chapters[i][0],Rect2(122,y,190,54),21,court.GOLD,HORIZONTAL_ALIGNMENT_LEFT)
 		court.label(court.page,chapters[i][1],Rect2(305,y,868,54),17,court.PAPER,HORIZONTAL_ALIGNMENT_LEFT)

@@ -7,7 +7,7 @@ const GOLD := Color("#ffdc93")
 const PAPER := Color("#fff0ce")
 const MUTED := Color("#c4c1d2")
 const BLUE := Color("#90ddff")
-const SPEEDS := [0.75,1.0,1.5]
+const SPEEDS := [0.6,0.8,1.2]
 const PREFS := "user://court.cfg"
 @onready var page = $Menus/Page
 var game
@@ -35,7 +35,6 @@ func _ready() -> void:
 	title_font.font_weight = 900
 	$Menus/Valley/Sky.scale = Vector2(1280,720) / $Menus/Valley/Sky.texture.get_size()
 	var model = GAME.instantiate()
-	model.prepare_front_deck()
 	rules = model.rules
 	tactics = model.tactics
 	handover_minimum = model.minimum
@@ -97,7 +96,7 @@ func nav(value: String, rect: Rect2, to: String, primary:=false):
 
 
 func show_page(next: String, animate:=true) -> void:
-	if next == "cards" and screen != "cards":
+	if next == "cards" and screen not in ["cards","prepare"]:
 		catalog_origin = screen
 	screen = next
 	get_tree().paused = game != null and next != "battle"
@@ -117,10 +116,11 @@ func show_page(next: String, animate:=true) -> void:
 		"pause": _court_pages.pause_menu()
 		"settings": _court_pages.settings()
 		"cards":
-			if game:
+			if game and catalog_origin == "battle":
 				_match_catalog.cards()
 			else:
 				_card_catalog.cards()
+		"prepare": _card_catalog.prepare()
 		"guide": _court_pages.guide()
 		"quit","leave","restart": _court_pages.confirm_page(next)
 	if animate and next != "battle":
@@ -134,6 +134,8 @@ func start(training := false) -> void:
 	game = TRAINING.instantiate() if training else GAME.instantiate()
 	if training:
 		game.battle_requested.connect(start, CONNECT_DEFERRED)
+	else:
+		game.selected_deck = _card_catalog.counts.duplicate()
 	game.show_details = hints
 	game.menu_requested.connect(pause_game)
 	game.catalog_requested.connect(show_page.bind("cards"))
@@ -166,6 +168,7 @@ func pause_game() -> void:
 
 func back() -> void:
 	match screen:
+		"prepare": show_page("cards")
 		"cards": show_page(catalog_origin)
 		"battle": pause_game()
 		"pause": show_page("battle")

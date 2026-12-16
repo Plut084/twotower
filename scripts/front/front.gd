@@ -1,7 +1,58 @@
-extends "res://scripts/battle/battlefield.gd"
+extends Node2D
 
 signal menu_requested
 signal catalog_requested
+signal card_discarded(team: int, kind: int, point: Vector2)
+
+const Spell = preload("res://scripts/cards/spell.gd")
+const Effect = Spell.Effect
+@onready var magic = $PixelField/SpellEffects
+const NAMES := ["剑士", "弓手", "枪兵"]
+const Stats = preload("res://scripts/cards/stats.gd")
+const UNIT = preload("res://scenes/unit.tscn")
+@export_group("兵种属性")
+@export var swordsman: Stats
+@export var archer: Stats
+@export var spearman: Stats
+
+@onready var slots := $PixelField/BlueFormation.get_children() + $PixelField/RedFormation.get_children()
+@onready var castles := [$PixelField/BlueCastle, $PixelField/RedCastle]
+@onready var types := [swordsman, archer, spearman]
+const Rules = preload("res://scripts/cards/battle_rules.gd")
+@export_group("对局")
+@export var rules: Rules
+var selected_deck: Array = []
+
+@onready var blue = $BluePlayer
+@onready var red = $RedPlayer
+@onready var players := [$BluePlayer, $RedPlayer]
+
+enum Stage { EXCHANGE, PLAN, BATTLE, END }
+var stage := Stage.EXCHANGE
+var round_number := 1
+var selected := -1
+var source = null
+var highlighted = null
+var swaps: Array[int] = []
+var moved := {}
+var cards: Array[Control] = []
+var grabbed := -1
+var press_point := Vector2.ZERO
+var dragging := false
+var advance: Button
+var supply_button: Button
+var restart: Button
+var phase: Label
+var status: Label
+var energy: Label
+var piles: Label
+var opponent: Label
+var carry: Label
+var castle_labels: Array[Label] = []
+const PAPER := Color("#f4e3c4")
+const MUTED := Color("#bfcde2")
+const GOLD := Color("#dfb875")
+
 const Tactics = preload("res://scripts/cards/tactics.gd")
 @export_group("指令与附着")
 @export var tactics: Tactics = Tactics.new()
@@ -21,6 +72,7 @@ var show_details := true
 @export_range(1,5) var step_cost := 1
 @onready var banner = $HUD/ActionBanner
 var marked_cell
+var marked_aid: Spell
 var mark_progress := 0.0
 var handing_over := false
 
@@ -42,6 +94,7 @@ var result_body: Label
 var focus_card := -1
 
 @onready var _actions := preload("res://scripts/front/front_actions.gd").new(self)
+var _battle_hud := preload("res://scripts/battle/battle_hud.gd").new(self)
 var _front_hud := preload("res://scripts/front/front_hud.gd").new(self)
 var _front_preview := preload("res://scripts/front/front_preview.gd").new(self)
 var _front_targeting := preload("res://scripts/front/front_targeting.gd").new(self)
@@ -49,20 +102,12 @@ var _front_input := preload("res://scripts/front/front_input.gd").new(self)
 var _front_opponent := preload("res://scripts/front/front_opponent.gd").new(self)
 
 
-func prepare_front_deck() -> void:
-	const WIND = preload("res://resources/spells/crosswind.tres")
-	if WIND not in rules.spells:
-		var front_spells := rules.spells.duplicate()
-		rules = rules.duplicate()
-		rules.spells = front_spells
-		rules.spells.append(WIND)
-	rules.axeman_count = 1
-
-
 func _ready() -> void:
-	prepare_front_deck()
 	add_child(_actions)
-	super._ready()
+	types.append_array(rules.spells)
+	types.append_array(Rules.EXTRA_TROOPS)
+	build_hud()
+	reset_match()
 
 
 func coordinate(cell) -> String:
@@ -99,7 +144,7 @@ func range_text(kind: int) -> String:
 	return _front_targeting.range_text(kind)
 
 
-func begin_round() -> void:
+func begin_match() -> void:
 	orders.reset()
 	motion.reset()
 	resolving_cost = 0
@@ -116,7 +161,9 @@ func begin_round() -> void:
 	stage = Stage.EXCHANGE if rules.allow_mulligan else Stage.PLAN
 	status.text = "选择要换掉的牌，或直接保留全部" if stage == Stage.EXCHANGE else "选择手牌或场上的蓝方士兵"
 	refresh_ui()
+	motion.deal_delay = 0.34
 	animate_draw(0)
+	$HUD.add_child(preload("res://scripts/presentation/battle_curtain.gd").new())
 
 
 func confirm() -> void:
@@ -124,7 +171,13 @@ func confirm() -> void:
 		for i in swaps.size():
 			var index := swaps[i]
 			motion.return_card(make_card_face(blue.hand[index]), cards[index].position + cards[index].size/2, i)
-		super.confirm()
+		var kept: int = blue.hand.size() - swaps.size()
+		blue.exchange(swaps)
+		swaps.clear()
+		stage = Stage.PLAN
+		refresh_ui()
+		animate_draw(kept)
+		banner.present(0,"第 %d 轮   ·   蓝方先行   ·   战势 %d" % [round_number,balance],0.95,true)
 		status.text = "空格部署 · 士兵卡拖向友军下令 · 法术卡拖向友军附着"
 	elif stage == Stage.PLAN:
 		change_side(pass_value)
@@ -145,8 +198,40 @@ func after_cost(cost: int, lethal := false) -> int:
 	return left if left >= 0 else -maxi(minimum, -left)
 
 
-func step_price() -> int:
-	return orders.price(step_cost,side,Orders.MOVE)
+func step_price(origin = null) -> int:
+	return orders.price(step_cost,side,Orders.MOVE,origin != null and origin.unit.shield > 0)
+
+
+func attack_price(siege := false) -> int:
+	return orders.price(strike_cost,side,Orders.SIEGE if siege else Orders.ATTACK)
+
+
+func shield_amount(amount: int) -> int:
+	return amount / 2 if orders.active(side,Orders.DECAY) else amount
+
+
+func recruit_shield() -> int:
+	return shield_amount((6 if orders.active(side,Orders.PREPARE) else 0) + (10 if orders.active(side,Orders.FORTIFY) else 0))
+
+
+func healing(base: int, priority := true) -> int:
+	return base + (5 if priority and orders.active(side,Orders.AID) else 0) + (3 if orders.active(side,Orders.SUN) else 0)
+
+
+func aid_target(spell: Spell,cells: Array):
+	if not spell.heals():
+		return null
+	var best = null
+	var missing := 0
+	for cell in cells:
+		if spell.accepts(cell,side) and cell.unit.stats.max_hp-cell.unit.hp > missing:
+			best = cell
+			missing = cell.unit.stats.max_hp-cell.unit.hp
+	return best
+
+
+func overflow(spell: Spell,unit) -> int:
+	return spell.overflow_shield(unit,healing(spell.power),orders.active(side,Orders.DECAY))
 
 
 func supply_price() -> int:
@@ -162,7 +247,7 @@ func direct_order(kind:int) -> int:
 
 
 func card_enabled(kind: int) -> bool:
-	if effect_of(kind) == Tactics.WOUND and army(side).any(func(c): return c.unit.boon == Tactics.NONE):
+	if effect_of(kind) == Tactics.WOUND and not orders.active(side,Orders.BAN) and army(side).any(func(c): return not c.unit.sealed and c.unit.boon == Tactics.NONE):
 		return true
 	return slots.any(func(cell): return card_target(kind,cell))
 
@@ -183,8 +268,8 @@ func can_counter(defender, attacker) -> bool:
 	return _front_targeting.can_counter(defender, attacker)
 
 
-func strike_power(unit) -> int:
-	return _front_targeting.strike_power(unit)
+func strike_power(unit,target,origin = null) -> int:
+	return _front_targeting.strike_power(unit,target,origin)
 
 
 func counter_power(origin, target) -> int:
@@ -203,6 +288,10 @@ func can_strike(origin, target) -> bool:
 	return _front_targeting.can_strike(origin, target)
 
 
+func can_pray(origin, cell) -> bool:
+	return _front_targeting.can_pray(origin,cell)
+
+
 func can_step(origin, cell) -> bool:
 	return _front_targeting.can_step(origin, cell)
 
@@ -210,19 +299,22 @@ func can_step(origin, cell) -> bool:
 func clear_selection() -> void:
 	dash_origin = null
 	aid_attachment = false
-	super.clear_selection()
+	selected = -1
+	source = null
+	grabbed = -1
+	dragging = false
 
 
 func effect_of(kind: int) -> int:
 	return _front_targeting.effect_of(kind)
 
 
-func friendly_use(kind: int, cell) -> bool:
-	return _front_targeting.friendly_use(kind, cell)
+func uses_attachment_or_command(kind: int, cell) -> bool:
+	return _front_targeting.uses_attachment_or_command(kind, cell)
 
 
-func friendly_cost(kind: int) -> int:
-	return orders.price(_front_targeting.friendly_cost(kind),side,Orders.COMMAND)
+func attachment_or_command_cost(kind: int) -> int:
+	return orders.price(_front_targeting.attachment_or_command_cost(kind),side,Orders.COMMAND)
 
 
 func target_cost(kind: int, cell) -> int:
@@ -248,6 +340,14 @@ func card_target(kind:int, cell) -> bool:
 	return _front_targeting.card_target(kind, cell)
 
 
+func lightning_targets(origin, target, power: int) -> Array:
+	if origin.unit.boon != Tactics.LIGHTNING or target.unit.shield == 0:
+		return []
+	if not origin.unit.breaks_shield() and target.unit.shield_after(power) > 0:
+		return []
+	return army(target.unit.team).filter(func(cell): return _front_targeting.distance(cell,target) == 1)
+
+
 func retreat_cell(target):
 	var pos := coords(target) + Vector2i.RIGHT * (1 if target.unit.team == 1 else -1)
 	for cell in slots:
@@ -256,10 +356,32 @@ func retreat_cell(target):
 	return null
 
 
+func aiming_aid() -> bool:
+	var spell := selected_spell()
+	return spell != null and spell.effect == Effect.FIELD_AID and not aid_attachment
+
+
 func affected_slots(spell: Spell, slot) -> Array:
-	if spell.effect != Effect.RAIN:
-		return super.affected_slots(spell,slot)
-	return super.affected_slots(spell,slot).filter(func(cell): return cell.unit and cell.unit.team != side)
+	if spell.effect == Effect.FIELD_AID:
+		var corner := coords(slot).min(Vector2i(4,1))
+		var square := aid_square(corner)
+		# C 列优先保留能治疗前线友军的跨线范围，否则向左收回。
+		if corner.x == 2 and not square.any(func(cell): return coords(cell).x == 3 and spell.accepts(cell,side)):
+			return aid_square(corner + Vector2i.LEFT)
+		return square
+	if spell.effect == Effect.RAIN:
+		var start: int = slot.team * 9 + (slot.get_index() / 3) * 3
+		return slots.slice(start,start + 3).filter(func(cell): return cell.unit and cell.unit.team != side)
+	if spell.hits_neighbors():
+		return slots.filter(func(cell): return _front_targeting.distance(slot,cell) <= 1 and spell.accepts(cell,side))
+	return [slot]
+
+
+func aid_square(corner: Vector2i) -> Array:
+	return slots.filter(func(cell):
+		var offset := coords(cell) - corner
+		return offset.x in [0,1] and offset.y in [0,1]
+	)
 
 
 func valid_destination(cell) -> bool:
@@ -327,11 +449,16 @@ func commit(cost: int) -> void:
 func change_side(points: int) -> void:
 	clear_selection()
 	for cell in army(side):
+		if cell.unit.rooted:
+			cell.unit.rooted = false
+			cell.unit.refresh()
 		if cell.unit.boon_turns > 0:
 			cell.unit.boon_turns -= 1
 			if cell.unit.boon_turns == 0:
 				cell.unit.set_boon(Tactics.NONE)
-		if cell.unit.frozen > 0:
+		if cell.unit.frozen_during_attack:
+			cell.unit.frozen_during_attack = false
+		elif cell.unit.frozen > 0:
 			cell.unit.frozen -= 1
 			cell.unit.refresh()
 	moved.clear()
@@ -341,6 +468,7 @@ func change_side(points: int) -> void:
 	balance = points
 	if side == 0:
 		round_number += 1
+		orders.history.clear()
 	stage = Stage.BATTLE
 	handing_over = true
 	var player = players[side]
@@ -355,16 +483,21 @@ func change_side(points: int) -> void:
 	if refill and side == 0:
 		seconds = maxf(seconds, motion.deal_delay + motion.duration + 0.06)
 		animate_draw(0)
-	await banner.present(side, title, seconds).finished
-	if side == 0 and orders_enabled:
-		orders.deal(self)
-		await orders.finished
+	await banner.present(side, title, seconds,true).finished
+	if side == 0:
+		await begin_orders()
 	handing_over = false
 	stage = Stage.PLAN if side == 0 else Stage.BATTLE
 	status.text = "蓝方行动 · 选择手牌或士兵" if side == 0 else "红方行动中"
 	refresh_ui()
 	if side == 1:
 		enemy_turn()
+
+
+func begin_orders() -> void:
+	if orders_enabled:
+		orders.deal(self)
+		await orders.finished
 
 
 func play_card(index:int, cell, landing_cell = null) -> void:
@@ -411,4 +544,154 @@ func on_castle(point:Vector2) -> bool:
 
 
 func _input(event: InputEvent) -> void:
+	if orders.history.handles_pointer(event) and grabbed < 0:
+		return
 	_front_input._input(event)
+
+
+func card_name(kind: int) -> String:
+	var data = types[kind]
+	if kind >= 3 and not data is Spell:
+		return rules.troop_name(kind)
+	return Spell.TITLES[data.effect] if data is Spell else NAMES[kind]
+
+
+func caption(value: String, rect: Rect2, font_size: int, color: Color, alignment := HORIZONTAL_ALIGNMENT_CENTER) -> Label:
+	return _battle_hud.caption(value, rect, font_size, color, alignment)
+
+
+func make_button(value: String, rect: Rect2) -> Button:
+	return _battle_hud.make_button(value, rect)
+
+
+func button_style(fill: Color, border: Color) -> StyleBoxFlat:
+	return _battle_hud.button_style(fill, border)
+
+
+func reset_match() -> void:
+	if stage == Stage.BATTLE:
+		return
+	round_number = 1
+	for player in players:
+		player.reset(rules, selected_deck if player == blue else [])
+	for castle in castles:
+		castle.hp = castle.max_hp
+		castle.modulate = Color.WHITE
+	for slot in slots:
+		remove_unit(slot)
+	refresh_castles()
+	begin_match()
+
+
+func add_card(i: int) -> void:
+	_battle_hud.add_card(i)
+
+
+func make_card_face(kind: int, marked := false, swapping := false) -> Panel:
+	return _battle_hud.make_card_face(kind, marked, swapping)
+
+
+func card_position(i: int) -> Vector2:
+	return _battle_hud.card_position(i)
+
+
+func refresh_castles() -> void:
+	_battle_hud.refresh_castles()
+
+
+func remove_unit(slot) -> void:
+	if slot.unit:
+		slot.unit.free()
+		slot.unit = null
+		slot.card_kind = -1
+		slot.queue_redraw()
+
+
+func deploy(slot, kind: int) -> void:
+	remove_unit(slot)
+	slot.card_kind = kind
+	slot.unit = UNIT.instantiate()
+	slot.add_child(slot.unit)
+	slot.unit.position = Vector2(22, 27)
+	slot.unit.setup(kind, slot.team, types[kind])
+	slot.queue_redraw()
+
+
+func slot_at(point: Vector2):
+	for slot in slots:
+		if Rect2(0, 0, 44, 36).has_point(slot.get_global_transform_with_canvas().affine_inverse() * point):
+			return slot
+	return null
+
+
+func apply_damage(damage: Dictionary, direct_hp_loss := false) -> void:
+	var fallen := []
+	for target in damage:
+		var amount: int = damage[target]
+		if target in castles:
+			target.hp = maxi(0, target.hp - amount)
+		else:
+			if direct_hp_loss:
+				target.hp = maxi(0,target.hp - amount)
+			else:
+				target.take_damage(amount)
+			if target.hp == 0:
+				target.fall()
+				fallen.append(target.get_parent())
+			else:
+				target.refresh()
+	await get_tree().create_timer(0.52 if fallen else 0.16, false).timeout
+	for slot in fallen:
+		players[slot.unit.team].discard.append(slot.card_kind)
+		card_discarded.emit(slot.unit.team, slot.card_kind, slot.to_global(Vector2(22,17)))
+		remove_unit(slot)
+
+
+func selected_spell() -> Spell:
+	return types[blue.hand[selected]] as Spell if selected >= 0 else null
+
+
+func cast_spell(kind: int, target) -> void:
+	var spell: Spell = types[kind]
+	var cells := affected_slots(spell,target)
+	var priority = aid_target(spell,cells)
+	var damage := {}
+	status.text = "%s施放%s · %s" % ["蓝方" if side == 0 else "红方", card_name(kind), spell.summary()]
+	await magic.play(spell, cells)
+	players[side].discard.append(kind)
+	var discard_cell = cells[cells.size() / 2]
+	card_discarded.emit(side, kind, discard_cell.to_global(Vector2(22,17)))
+	for cell in cells:
+		var unit = cell.unit
+		if not unit:
+			continue
+		var point: Vector2 = unit.to_global(Vector2(0,-9))
+		match spell.effect:
+			Effect.HOLY_SHIELD:
+				unit.set_boon(Tactics.BLESS)
+				$PixelField/Effects.popup(point,"圣盾",Spell.TINTS[spell.effect])
+			Effect.HEAL, Effect.FIELD_AID:
+				if not spell.accepts(cell,side):
+					continue
+				var amount := mini(healing(spell.power,cell == priority), unit.stats.max_hp - unit.hp)
+				var gain := overflow(spell,unit)
+				unit.hp += amount
+				unit.add_shield(gain)
+				var label := "+%d" % amount
+				if gain > 0:
+					label += " 盾+%d" % gain
+				$PixelField/Effects.popup(point, label, Spell.TINTS[spell.effect])
+			Effect.FROST:
+				unit.frozen = maxi(unit.frozen, spell.power)
+				unit.refresh()
+				$PixelField/Effects.popup(point, "冻结", Spell.TINTS[spell.effect])
+			_:
+				var power := spell.damage_to(unit)
+				var actual: int = unit.incoming(power)
+				damage[unit] = power
+				unit.hit()
+				$PixelField/Effects.popup(point, "抵挡" if actual == 0 else "-%d" % actual, Spell.TINTS[spell.effect])
+	if priority:
+		orders.consume(side,Orders.HEAL)
+	if not damage.is_empty():
+		await apply_damage(damage)

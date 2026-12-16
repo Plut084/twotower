@@ -3,7 +3,6 @@ extends Node2D
 const Spell = preload("res://scripts/cards/spell.gd")
 const Effect = Spell.Effect
 var icon := -1
-var markers: Array = []
 var preview: Array = []
 var preview_tint := Color.WHITE
 var points: Array[Vector2] = []
@@ -34,10 +33,6 @@ func _draw() -> void:
 		var p := to_local(slot.global_position)
 		draw_rect(Rect2(p, Vector2(44,35)), Color(preview_tint,0.2))
 		draw_rect(Rect2(p, Vector2(44,35)), preview_tint, false, 2)
-	for marker in markers:
-		draw_set_transform(to_local(marker.slot.global_position) + Vector2(38,24), 0, Vector2.ONE * 0.55)
-		draw_emblem(marker.effect)
-	draw_set_transform(Vector2.ZERO)
 	if not active:
 		return
 	var tint: Color = Spell.TINTS[active.effect]
@@ -77,6 +72,10 @@ func _draw() -> void:
 			Effect.FIELD_AID:
 				cross_at(Vector2(0,-10*progress), Color(tint,alpha), 8)
 				draw_arc(Vector2.ZERO, 9+burst*14, 0, TAU, 24, Color(tint,alpha), 2)
+			Effect.HOLY_SHIELD:
+				draw_set_transform(center,0,Vector2.ONE*(1.0+burst))
+				draw_ward(Color(tint,alpha))
+				draw_set_transform(center)
 			Effect.WIND:
 				for i in 3:
 					var y := -18 + 36*progress + i*4
@@ -110,11 +109,20 @@ func draw_emblem(effect: int) -> void:
 		Effect.FIELD_AID:
 			draw_arc(Vector2.ZERO,7,0,TAU,12,tint,1)
 			cross_at(Vector2.ZERO,tint,4)
+		Effect.HOLY_SHIELD:
+			draw_ward(tint)
 		Effect.WIND:
 			for i in 3:
 				draw_arc(Vector2(i*2-4,i*4-8),7,0.1,2.8,10,tint,1.5)
 		Effect.SHATTER:
 			ice_shards(1.0,tint)
+
+func draw_ward(tint: Color) -> void:
+	var edge := PackedVector2Array([Vector2(0,-8),Vector2(7,-5),Vector2(6,3),Vector2(0,9),Vector2(-6,3),Vector2(-7,-5),Vector2(0,-8)])
+	draw_colored_polygon(edge,Color("#695239",tint.a))
+	draw_polyline(edge,tint,1.5)
+	cross_at(Vector2.ZERO,tint,4)
+
 
 func bolt(point: Vector2, size: float, tint: Color) -> void:
 	draw_polyline([point+Vector2(2,-9)*size, point+Vector2(-4,0)*size,
