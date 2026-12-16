@@ -7,11 +7,12 @@ const GOLD := Color("#ffdc93")
 const PAPER := Color("#fff0ce")
 const MUTED := Color("#c4c1d2")
 const BLUE := Color("#90ddff")
-const SPEEDS := [0.75,1.0,1.5]
+const SPEEDS := [0.6,0.8,1.2]
 const PREFS := "user://court.cfg"
 @onready var page = $Menus/Page
 var game
 var screen := ""
+var catalog_origin := "home"
 var speed := 1
 var fullscreen := false
 var hints := true
@@ -24,6 +25,7 @@ var pass_points: int
 var transition: Tween
 
 var _card_catalog := preload("res://scripts/court/card_catalog.gd").new(self)
+var _match_catalog
 var _court_pages := preload("res://scripts/court/court_pages.gd").new(self)
 
 
@@ -94,6 +96,8 @@ func nav(value: String, rect: Rect2, to: String, primary:=false):
 
 
 func show_page(next: String, animate:=true) -> void:
+	if next == "cards" and screen not in ["cards","prepare"]:
+		catalog_origin = screen
 	screen = next
 	get_tree().paused = game != null and next != "battle"
 	Engine.time_scale = SPEEDS[speed] if next == "battle" else 1.0
@@ -111,7 +115,12 @@ func show_page(next: String, animate:=true) -> void:
 		"home": _court_pages.home()
 		"pause": _court_pages.pause_menu()
 		"settings": _court_pages.settings()
-		"cards": _card_catalog.cards()
+		"cards":
+			if game and catalog_origin == "battle":
+				_match_catalog.cards()
+			else:
+				_card_catalog.cards()
+		"prepare": _card_catalog.prepare()
 		"guide": _court_pages.guide()
 		"quit","leave","restart": _court_pages.confirm_page(next)
 	if animate and next != "battle":
@@ -125,9 +134,14 @@ func start(training := false) -> void:
 	game = TRAINING.instantiate() if training else GAME.instantiate()
 	if training:
 		game.battle_requested.connect(start, CONNECT_DEFERRED)
+	else:
+		game.selected_deck = _card_catalog.counts.duplicate()
 	game.show_details = hints
 	game.menu_requested.connect(pause_game)
+	game.catalog_requested.connect(show_page.bind("cards"))
 	$Battle.add_child(game)
+	_match_catalog = preload("res://scripts/court/card_catalog.gd").new(self)
+	_match_catalog.load_cards(game,true)
 	show_page("battle")
 
 
@@ -136,6 +150,7 @@ func drop_game() -> void:
 		$Battle.remove_child(game)
 		game.queue_free()
 		game = null
+		_match_catalog = null
 
 
 func pause_game() -> void:
@@ -153,6 +168,8 @@ func pause_game() -> void:
 
 func back() -> void:
 	match screen:
+		"prepare": show_page("cards")
+		"cards": show_page(catalog_origin)
 		"battle": pause_game()
 		"pause": show_page("battle")
 		"home": show_page("quit")

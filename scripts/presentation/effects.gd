@@ -22,9 +22,11 @@ func play(start: Vector2, end: Vector2, damage: int, defender: Node2D, attacker 
 	tween.tween_method(animate, 0.7, 1.0, 0.13)
 	await tween.finished
 	animate(-1.0)
-	popup(end, "抵挡" if defender.has_method("shielded") and defender.shielded() else "-%d" % damage, Color("#ffdf93"))
+	var actual: int = defender.incoming(damage) if defender.has_method("incoming") else damage
+	popup(end, "抵挡" if actual == 0 else "-%d" % actual, Color("#ffdf93"))
 	if countering:
-		popup(start, "抵挡反击" if attacker.incoming(counter_damage) == 0 else "反击 -%d" % counter_damage, Color("#ff997c"))
+		var actual_counter: int = attacker.incoming(counter_damage)
+		popup(start, "抵挡反击" if actual_counter == 0 else "反击 -%d" % actual_counter, Color("#ff997c"))
 		countering = false
 
 func popup(point: Vector2, value: String, tint: Color) -> void:

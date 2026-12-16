@@ -16,20 +16,28 @@ var _training_overlay := preload("res://scripts/training/training_overlay.gd").n
 func build_hud() -> void:
 	super.build_hud()
 	_training_overlay.build_hud()
+	orders.tutorial_ready.connect(_training_overlay.show_info.bind(true,4))
 
 
-func begin_round() -> void:
+func begin_match() -> void:
 	lesson = Lessons.Lesson.KEEP
 	# 从牌库中取出并按发牌顺序置顶，保持每张卡的归属与数量。
 	for player in players:
-		var opening_cards := [0,1,2,5,3,3] if player == blue else [0,1,2,3]
+		var opening_cards := [0,1,types.find(Rules.CAVALRY),5,3,3] if player == blue else [0,1,2,3]
 		for kind in opening_cards:
 			player.deck.erase(kind)
 		opening_cards.reverse()
 		player.deck.append_array(opening_cards)
-	castles[1].hp = 25
-	super.begin_round()
-	_training_overlay.show_info(0)
+	castles[1].hp = types[0].attack + tactics.fire_damage
+	super.begin_match()
+	_training_overlay.show_info(true,0)
+
+
+func begin_orders() -> void:
+	orders.reset()
+	if lesson == Lessons.Lesson.MARCH:
+		orders.deal(self,true)
+		await orders.finished
 
 
 func replay() -> void:
@@ -58,7 +66,10 @@ func buy_card() -> void:
 func commit(cost: int) -> void:
 	if side == 0:
 		lesson += 1
+	var before := balance
 	super.commit(cost)
+	if lesson == Lessons.Lesson.DRAW and side == 0 and balance != before and stage == Stage.PLAN:
+		_training_overlay.show_info(true,3)
 
 
 func choose_enemy_action() -> Dictionary:
@@ -123,6 +134,8 @@ func _process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if not briefing.visible and orders.history.handles_pointer(event) and grabbed < 0:
+		return
 	if briefing.visible:
 		if event is InputEventMouseButton and not briefing.get_global_rect().has_point(event.position) and not restart.get_global_rect().has_point(event.position):
 			get_viewport().set_input_as_handled()

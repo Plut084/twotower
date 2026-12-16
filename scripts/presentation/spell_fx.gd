@@ -3,7 +3,6 @@ extends Node2D
 const Spell = preload("res://scripts/cards/spell.gd")
 const Effect = Spell.Effect
 var icon := -1
-var markers: Array = []
 var preview: Array = []
 var preview_tint := Color.WHITE
 var points: Array[Vector2] = []
@@ -34,10 +33,6 @@ func _draw() -> void:
 		var p := to_local(slot.global_position)
 		draw_rect(Rect2(p, Vector2(44,35)), Color(preview_tint,0.2))
 		draw_rect(Rect2(p, Vector2(44,35)), preview_tint, false, 2)
-	for marker in markers:
-		draw_set_transform(to_local(marker.slot.global_position) + Vector2(38,24), 0, Vector2.ONE * 0.55)
-		draw_emblem(marker.effect)
-	draw_set_transform(Vector2.ZERO)
 	if not active:
 		return
 	var tint: Color = Spell.TINTS[active.effect]
@@ -71,6 +66,22 @@ func _draw() -> void:
 					draw_colored_polygon([Vector2(x-4,12),Vector2(x,12-height),Vector2(x+4,12)], Color(tint,0.72*alpha))
 					draw_line(Vector2(x,12),Vector2(x,12-height),Color(Color.WHITE,alpha),1)
 				snowflake(13*alpha,Color(Color.WHITE,alpha))
+			Effect.THUNDER:
+				bolt(Vector2(0,-24*(1-burst)), 2.2, Color(tint,alpha))
+				bolt(Vector2(0,-24*(1-burst)), 1.2, Color(Color.WHITE,alpha))
+			Effect.FIELD_AID:
+				cross_at(Vector2(0,-10*progress), Color(tint,alpha), 8)
+				draw_arc(Vector2.ZERO, 9+burst*14, 0, TAU, 24, Color(tint,alpha), 2)
+			Effect.HOLY_SHIELD:
+				draw_set_transform(center,0,Vector2.ONE*(1.0+burst))
+				draw_ward(Color(tint,alpha))
+				draw_set_transform(center)
+			Effect.WIND:
+				for i in 3:
+					var y := -18 + 36*progress + i*4
+					draw_arc(Vector2(i*3-7,y),8,0.3,2.8,10,Color(tint,alpha),2)
+			Effect.SHATTER:
+				ice_shards(1.0+burst, Color(tint,alpha))
 		if burst > 0:
 			for i in 12:
 				var ray := Vector2.RIGHT.rotated(i*TAU/12)
@@ -93,6 +104,35 @@ func draw_emblem(effect: int) -> void:
 			cross_at(Vector2.ZERO,Color("#efffce"),4)
 		Effect.FROST:
 			snowflake(9,tint)
+		Effect.THUNDER:
+			bolt(Vector2.ZERO, 1.0, tint)
+		Effect.FIELD_AID:
+			draw_arc(Vector2.ZERO,7,0,TAU,12,tint,1)
+			cross_at(Vector2.ZERO,tint,4)
+		Effect.HOLY_SHIELD:
+			draw_ward(tint)
+		Effect.WIND:
+			for i in 3:
+				draw_arc(Vector2(i*2-4,i*4-8),7,0.1,2.8,10,tint,1.5)
+		Effect.SHATTER:
+			ice_shards(1.0,tint)
+
+func draw_ward(tint: Color) -> void:
+	var edge := PackedVector2Array([Vector2(0,-8),Vector2(7,-5),Vector2(6,3),Vector2(0,9),Vector2(-6,3),Vector2(-7,-5),Vector2(0,-8)])
+	draw_colored_polygon(edge,Color("#695239",tint.a))
+	draw_polyline(edge,tint,1.5)
+	cross_at(Vector2.ZERO,tint,4)
+
+
+func bolt(point: Vector2, size: float, tint: Color) -> void:
+	draw_polyline([point+Vector2(2,-9)*size, point+Vector2(-4,0)*size,
+		point+Vector2(4,-1)*size, point+Vector2(-2,9)*size], tint, 2)
+
+func ice_shards(size: float, tint: Color) -> void:
+	for i in 3:
+		var dir := Vector2.UP.rotated(i*TAU/3)
+		draw_colored_polygon([dir*10*size, dir.rotated(0.7)*6*size,
+			dir*2*size, dir.rotated(-0.7)*6*size], tint)
 
 func arrow(p: Vector2, tint: Color) -> void:
 	draw_line(p+Vector2(3,-12),p,tint,1.5)

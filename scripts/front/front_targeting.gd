@@ -3,17 +3,25 @@ extends RefCounted
 const Controller = preload("res://scripts/front/front.gd")
 const Spell = preload("res://scripts/cards/spell.gd")
 
+const O = preload("res://scripts/front/front_orders.gd")
 var front: Controller
 
-const RANGE := [Vector2i(1,1),Vector2i(2,3),Vector2i(1,2)]
+const RANGE := [Vector2i(1,1),Vector2i(2,3),Vector2i(1,1)]
 
 
 func _init(scene: Controller) -> void:
 	front = scene
 
 
+func reach(kind: int) -> Vector2i:
+	var limits: Vector2i = RANGE[kind] if kind < RANGE.size() else (Vector2i(1,3) if kind == front.rules.spells.size() + 5 else Vector2i.ONE)
+	if front.orders and front.orders.active(front.side,O.FOG):
+		limits.y = maxi(limits.x,limits.y-1)
+	return limits
+
+
 func range_text(kind: int) -> String:
-	var limits: Vector2i = RANGE[kind]
+	var limits := reach(kind)
 	return str(limits.x) if limits.x == limits.y else "%d–%d" % [limits.x,limits.y]
 
 
@@ -35,7 +43,7 @@ func ready_unit(cell) -> bool:
 
 
 func in_reach(origin, d: int) -> bool:
-	var limits: Vector2i = RANGE[origin.card_kind]
+	var limits := reach(origin.card_kind)
 	return d >= limits.x and d <= limits.y
 
 
@@ -43,13 +51,61 @@ func can_counter(defender, attacker) -> bool:
 	return defender.unit.frozen == 0 and defender.unit.team != attacker.unit.team and in_reach(defender, distance(defender, attacker))
 
 
-func strike_power(unit) -> int:
-	return unit.stats.attack + (front.tactics.fire_damage if unit.boon == front.Tactics.FIRE else 0)
+func isolated_bonus(unit, cell) -> int:
+	if front.orders.active(unit.team,O.ALONE):
+		for ally in army(unit.team):
+			if ally.unit != unit and distance(ally,cell) == 1:
+				return 0
+		return 4
+	return 0
+
+
+func attack_distance(origin,target) -> int:
+	if target == front.castles[1-front.side]:
+		return 6-coords(origin).x if front.side == 0 else coords(origin).x+1
+	return distance(origin,target)
+
+
+func strike_power(unit,target,origin = null) -> int:
+	if not origin:
+		origin = unit.get_parent()
+	var team: int = unit.team
+	var orders := front.orders
+	var power: int = unit.stats.attack + isolated_bonus(unit,origin)
+	if unit.boon == front.Tactics.FIRE:
+		power += front.tactics.fire_damage
+	if orders.active(team,O.DESPERATE):
+		power += 8
+	if orders.active(team,O.MORALE):
+		power += 3
+	if orders.active(team,O.SHORTAGE) and attack_distance(origin,target) >= 2:
+		power -= 6
+	if target in front.castles:
+		if orders.active(team,O.BREACH):
+			power += 8
+		if orders.active(team,O.SACRIFICE):
+			power += 12
+		if orders.active(team,O.WALL):
+			power -= 5
+	else:
+		if orders.active(team,O.ASSAULT):
+			power += 5
+		if unit.boon == front.Tactics.LIGHTNING:
+			power += front.Tactics.LIGHTNING_BONUS
+		if unit.boon == front.Tactics.GUST and not front.retreat_cell(target):
+			power += front.Tactics.WALL_BONUS
+	return maxi(0,power)
 
 
 func counter_power(origin, target) -> int:
-	var reduction := front.tactics.support_reduction if origin.unit.boon == front.Tactics.SUPPORT else 0
-	return maxi(0, target.unit.stats.attack - reduction)
+	var power: int = floori(target.unit.stats.attack * 0.8) + isolated_bonus(target.unit,target)
+	if front.orders.active(target.unit.team,O.RIPOSTE):
+		power += 6
+	if front.orders.active(origin.unit.team,O.DESPERATE):
+		power += 5
+	if origin.unit.boon == front.Tactics.SUPPORT:
+		power -= front.tactics.support_reduction
+	return maxi(0,power)
 
 
 func splash_targets(target) -> Array:
@@ -60,41 +116,97 @@ func splash_targets(target) -> Array:
 func can_strike(origin, target) -> bool:
 	if not ready_unit(origin) or front.spent_attack.has(origin.unit):
 		return false
-	var d: int
-	if target == front.castles[1-front.side]:
-		d = 6-coords(origin).x if front.side == 0 else coords(origin).x+1
-	elif target and target.unit and target.unit.team != front.side:
-		d = distance(origin,target)
-	else:
+	if target != front.castles[1-front.side] and (not target or not target.unit or target.unit.team == front.side):
 		return false
-	return in_reach(origin, d)
+	return in_reach(origin,attack_distance(origin,target))
 
 
 func can_step(origin, cell) -> bool:
-	return ready_unit(origin) and not front.moved.has(origin.unit) and not cell.unit and distance(origin,cell)==1
+	return not step_path(origin,cell).is_empty()
+
+
+func can_pray(origin,cell) -> bool:
+	if not ready_unit(origin) or origin.unit.stats != front.Rules.PRIEST or front.spent_attack.has(origin.unit):
+		return false
+	return cell != null and cell != origin and cell.unit != null and cell.unit.team == front.side and cell.unit.can_heal() and in_reach(origin,distance(origin,cell))
+
+
+func guarded(cell, team: int) -> bool:
+	for enemy in army(1-team):
+		if enemy.card_kind == 2 and enemy.unit.frozen == 0 and distance(enemy,cell) == 1:
+			return true
+	return false
+
+
+func mobile(origin) -> bool:
+	if not origin or not origin.unit or origin.unit.team != front.side:
+		return false
+	var unit = origin.unit
+	return unit.frozen == 0 and not unit.rooted and not front.moved.has(unit) and front.newly_deployed.get(unit,true)
+
+
+func move_limit(origin) -> int:
+	var limit := 2 if origin.unit.stats == front.Rules.CAVALRY else 1
+	if front.orders.active(front.side,O.HASTE):
+		limit += 1
+	if front.orders.active(front.side,O.RAIN):
+		limit = 1
+	return limit
+
+
+func step_path(origin,cell) -> Array:
+	if not mobile(origin) or not cell or cell.unit:
+		return []
+	var limit := move_limit(origin)
+	if distance(origin,cell) > limit:
+		return []
+	var paths := {origin:[]}
+	var queue := [origin]
+	while not queue.is_empty():
+		var current = queue.pop_front()
+		for dest in front.slots:
+			if dest.unit or paths.has(dest) or distance(current,dest) != 1:
+				continue
+			paths[dest] = paths[current] + [dest]
+			if dest == cell:
+				return paths[dest]
+			if paths[dest].size() < limit and not guarded(dest,front.side):
+				queue.append(dest)
+	return []
 
 
 func effect_of(kind: int) -> int:
-	return front.Tactics.FIRE + front.types[kind].effect if front.types[kind] is Spell else kind
-
-
-func friendly_use(kind: int, cell) -> bool:
-	if not cell or not cell.unit or cell.unit.team != front.side:
-		return false
-	return effect_of(kind) != front.Tactics.BLESS or cell.unit.hp == cell.unit.stats.max_hp
-
-
-func friendly_cost(kind: int) -> int:
 	var spell := front.types[kind] as Spell
-	return clampi(spell.attachment_price(),1,5) if spell else front.tactics.order_cost(kind)
+	if not spell:
+		return front.Tactics.troop_order(kind,front.rules)
+	return spell.attachment_action()
+
+
+func uses_attachment_or_command(kind: int, cell) -> bool:
+	if not cell or not cell.unit:
+		return false
+	var spell := front.types[kind] as Spell
+	if spell and spell.attaches_to_enemy():
+		return cell.unit.team != front.side
+	if cell.unit.team != front.side:
+		return false
+	var action := effect_of(kind)
+	if action == front.Tactics.WOUND:
+		return front.aid_attachment
+	return action != front.Tactics.NONE
+
+
+func attachment_or_command_cost(kind: int) -> int:
+	var spell := front.types[kind] as Spell
+	return clampi(spell.attachment_price(),1,5) if spell else front.tactics.order_cost(effect_of(kind))
 
 
 func target_cost(kind: int, cell) -> int:
-	return friendly_cost(kind) if friendly_use(kind,cell) else front.cost_of(kind)
+	return front.attachment_or_command_cost(kind) if uses_attachment_or_command(kind,cell) else front.cost_of(kind)
 
 
 func dash_cells(origin) -> Array:
-	if not ready_unit(origin):
+	if not ready_unit(origin) or origin.unit.rooted:
 		return []
 	return front.slots.filter(func(c): return not c.unit and distance(origin,c) == 1)
 
@@ -103,19 +215,30 @@ func card_target(kind:int, cell) -> bool:
 	if not cell:
 		return false
 	var data = front.types[kind]
-	if friendly_use(kind,cell):
-		if kind == front.Tactics.DASH:
+	if uses_attachment_or_command(kind,cell):
+		if data is Spell:
+			if cell.unit.sealed or front.orders.active(front.side,O.BAN):
+				return false
+			if data.attaches_to_enemy():
+				return data.effect == front.Effect.HEAL or cell.unit.shield > 0
+		if kind == front.Tactics.GUARD:
+			return cell.unit.shield < front.Tactics.SHIELD_CAP
+		if effect_of(kind) == front.Tactics.CLEANSE:
+			return cell.unit.has_debuff()
+		if effect_of(kind) == front.Tactics.DASH:
 			return not dash_cells(cell).is_empty()
 		return cell.unit.boon == front.Tactics.NONE
 	if data is Spell:
+		if data.effect == front.Effect.FIELD_AID:
+			return not front.aid_attachment and front.affected_slots(data,cell).any(func(c): return data.accepts(c,front.side))
+		if data.effect == front.Effect.WIND:
+			return data.accepts(cell,front.side) and not front.landing_cells(kind,cell).is_empty()
 		if data.effect == front.Effect.RAIN:
 			return (cell.team != front.side or cell.unit != null) and not front.affected_slots(data,cell).is_empty()
-		if not cell.unit:
-			return false
-		if data.effect == front.Effect.HEAL:
-			return cell.unit.team == front.side and cell.unit.hp < cell.unit.stats.max_hp
-		return cell.unit.team != front.side
-	return not cell.unit and cell.team == front.side and coords(cell).x in [0,1,4,5] and army(front.side).size() < front.unit_limit
+		return data.accepts(cell, front.side)
+	if cell.unit or cell.team != front.side or coords(cell).x not in [0,1,4,5]:
+		return false
+	return not army(1-front.side).any(func(enemy): return distance(enemy,cell) == 1)
 
 
 func valid_destination(cell) -> bool:
@@ -123,6 +246,6 @@ func valid_destination(cell) -> bool:
 		return false
 	if front.selected >= 0:
 		if front.dash_origin:
-			return cell in dash_cells(front.dash_origin)
+			return cell in front.landing_cells(front.blue.hand[front.selected],front.dash_origin)
 		return card_target(front.blue.hand[front.selected],cell)
-	return front.source != null and (can_step(front.source,cell) or can_strike(front.source,cell))
+	return front.source != null and (can_step(front.source,cell) or can_strike(front.source,cell) or can_pray(front.source,cell))

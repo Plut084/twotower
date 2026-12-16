@@ -2,7 +2,6 @@
 extends "res://scripts/presentation/pixel_art.gd"
 
 @export_enum("蓝方","红方") var team := 0
-@export_enum("空位","剑士","弓手","枪兵") var initial_unit := 0
 @export var slab: Texture2D:
 	set(value):
 		slab = value
@@ -45,6 +44,3 @@ func _draw() -> void:
 			var trim := Color("#fff4af")
 			draw_line(corner, corner + Vector2(signf(22-corner.x)*reach, 0), trim, 2)
 			draw_line(corner, corner + Vector2(0, signf(17-corner.y)*reach), trim, 2)
-
-
-

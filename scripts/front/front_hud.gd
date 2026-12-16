@@ -17,6 +17,7 @@ var hint: Label
 var detail_title: Label
 
 var detail_body: Label
+var result_entry: Tween
 
 var focus_cell = null
 
@@ -36,7 +37,7 @@ func build_hud() -> void:
 	front.carry = front.caption("",Rect2(84,51,178,32),15,front.MUTED)
 	front.piles = front.caption("",Rect2(1018,51,178,32),15,front.MUTED)
 	front.status = front.caption("",Rect2(350,118,580,34),17,front.PAPER)
-	front.banner.visibility_changed.connect(func(): front.status.visible = not front.banner.visible and front.stage != front.Stage.END)
+	front.status.hide()
 	for i in 3:
 		front.caption(["蓝方召唤区","交战前线","红方召唤区"][i],Rect2(346+192*i,174,204,36),18,[Color("#88e8ff"),front.GOLD,Color("#ffad92")][i])
 	for col in 6:
@@ -49,6 +50,12 @@ func build_hud() -> void:
 	front.forecast = front.caption("",Rect2(382,528,516,32),16,front.GOLD)
 	command = front.caption("",Rect2(24,585,205,35),21,front.PAPER)
 	hint = front.caption("",Rect2(60,622,72,29),15,front.MUTED)
+	var deck_button := front.make_button("", Rect2(31,618,99,35))
+	front.get_node("HUD").move_child(deck_button, hint.get_index())
+	deck_button.flat = true
+	deck_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	deck_button.accessibility_name = "卡牌一览"
+	deck_button.pressed.connect(front.catalog_requested.emit)
 	discard_count = front.caption("",Rect2(156,622,74,29),15,front.MUTED)
 	front.restart = front.make_button("暂停   Esc",Rect2(51,654,152,43))
 	front.restart.pressed.connect(func(): front.menu_requested.emit())
@@ -128,10 +135,19 @@ func inspect_piece(index: int, cell) -> void:
 		detail_title.text = "%s    ·    %d 战势" % [front.card_name(kind),front.cost_of(kind)]
 		if data is Spell:
 			tint = front.Spell.TINTS[data.effect]
-			detail_body.text = "法术卡\n" + data.instruction().replace("亮牌后","")
+			detail_body.text = "法术卡\n" + data.instruction()
 		else:
 			detail_body.text = "士兵卡    攻击 %d    生命 %d\n射程 %s 格，范围内自动反击\n下次获得行动权后可移动和攻击" % [data.attack,data.max_hp,front.range_text(kind)]
-		detail_body.text += "\n\n" + front.tactics.info(front.effect_of(kind),front.friendly_cost(kind))
+			if front.orders.active(front.side,front.Orders.DRUM):
+				detail_body.text = detail_body.text.replace("下次获得行动权后可移动和攻击","战鼓擂动 · 可立即普通移动")
+		var action := front.effect_of(kind)
+		if data is Spell and front.orders.active(front.side,front.Orders.BAN):
+			detail_body.text += "\n魔法禁区 · 仅可直接施法"
+			action = front.Tactics.NONE
+		if action == front.Tactics.WOUND:
+			detail_body.text += "\n再点手牌切换治疗 / 附着"
+		if action != front.Tactics.NONE:
+			detail_body.text += "\n\n" + front.tactics.info(action,front.attachment_or_command_cost(kind))
 		if front.stage == front.Stage.PLAN and not front.card_enabled(kind):
 			detail_body.text += "\n当前没有可用目标"
 	else:
@@ -140,16 +156,27 @@ func inspect_piece(index: int, cell) -> void:
 			tint = Color("#ffac93")
 		detail_title.text = "%s  ·  %s%s" % [front.coordinate(cell),"蓝方" if unit.team == 0 else "红方",front.card_name(kind)]
 		detail_body.text = "攻击 %d    生命 %d / %d\n攻击距离 %s 格" % [data.attack,unit.hp,data.max_hp,front.range_text(kind)]
+		if unit.shield > 0:
+			detail_body.text += "\n护盾 %d / %d" % [unit.shield,front.Tactics.SHIELD_CAP]
+		if unit.rooted:
+			detail_body.text += "\n定身 · 无法移动或突进，仍可攻击和反击"
+		if unit.sealed:
+			detail_body.text += "\n永久封魔 · 无法接受新的法术附着"
+		if unit.healing_blocked:
+			detail_body.text += "\n永久禁疗"
 		if unit.frozen > 0:
 			detail_body.text += "\n冻结剩余 %d 个行动阶段" % unit.frozen
 		elif front.newly_deployed.has(unit):
-			detail_body.text += "\n新兵 · 下次获得行动权后可行动"
+			detail_body.text += "\n战鼓擂动 · 仅可移动" if front._front_targeting.mobile(cell) else "\n新兵 · 下次获得行动权后可行动"
 		elif unit.team == front.side:
-			detail_body.text += "\n%s    %s" % ["已移动" if front.moved.has(unit) else "可移动","攻击已用" if front.spent_attack.has(unit) else "可攻击"]
+			detail_body.text += "\n%s    %s" % ["定身" if unit.rooted else ("已移动" if front.moved.has(unit) else "可移动"),"攻击已用" if front.spent_attack.has(unit) else "可攻击"]
 		else:
 			detail_body.text += "\n射程内自动反击，不消耗战势"
 		if unit.boon != front.Tactics.NONE:
 			detail_body.text += "\n%s · %s\n%s" % [front.Tactics.TITLES[unit.boon], front.tactics.describe(unit.boon), "本阶段结束时失效" if unit.boon_turns == 1 and unit.team == front.side else "己方下次行动结束时失效"]
+	var ability := front.rules.ability(kind)
+	if not ability.is_empty():
+		detail_body.text += "\n" + ability
 	detail_title.add_theme_color_override("font_color",tint)
 	detail_body.reset_size()
 	detail_body.size.x = 234
@@ -182,10 +209,11 @@ func refresh_ui() -> void:
 	front.focus_card = -1
 	focus_cell = null
 	front.details.hide()
+	var entering_result := front.stage == front.Stage.END and not front.result.visible
 	front.result.visible = front.stage == front.Stage.END
 	front.phase.visible = not front.result.visible
-	front.forecast.visible = not front.result.visible
-	front.status.visible = not front.result.visible and not front.banner.visible
+	front.forecast.hide()
+	front.status.hide()
 	for button in [front.restart,front.advance,front.supply_button]:
 		button.visible = not front.result.visible
 	var planning := front.stage == front.Stage.PLAN
@@ -197,11 +225,17 @@ func refresh_ui() -> void:
 		var winner_tint := Color("#9ae4ff") if front.castles[1].hp == 0 else Color("#ffac93")
 		front.result_title.add_theme_color_override("font_color",winner_tint if front.castles[0].hp * front.castles[1].hp == 0 else front.GOLD)
 		front.result_body.text = "第 %d 轮   ·   蓝堡 %d    红堡 %d" % [front.round_number,front.castles[0].hp,front.castles[1].hp]
-		front.result.modulate.a = 0
-		front.result.create_tween().tween_property(front.result,"modulate:a",1.0,0.28)
-	front.energy.text = "蓝军   %d / %d" % [front.army(0).size(),front.unit_limit]
-	front.opponent.text = "红军   %d / %d" % [front.army(1).size(),front.unit_limit]
-	front.carry.text = "移动 %d   ·   攻击 %d" % [front.step_cost, front.strike_cost]
+		if entering_result:
+			var plate: Control = front.result_title.get_parent()
+			if result_entry:
+				result_entry.kill()
+			result_entry = front.result.create_tween().set_parallel()
+			result_entry.tween_property(front.result,"modulate:a",1.0,0.46).from(0.0)
+			result_entry.tween_property(plate,"position:y",210.0,0.48).from(258.0).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			result_entry.tween_property(front.result_title,"modulate:a",1.0,0.28).from(0.0).set_delay(0.12)
+	front.energy.text = "蓝军"
+	front.opponent.text = "红军"
+	front.carry.text = "移动 %d   ·   攻击 %d" % [front.step_price(front.source), front.attack_price(front.aim == front.castles[1])]
 	front.piles.text = "手牌 %d    牌库 %d" % [front.red.hand.size(),front.red.deck.size()]
 	command.text = "手牌   %d / %d" % [front.blue.hand.size(),front.rules.hand_limit]
 	hint.text = "牌库 %d" % front.blue.deck.size()
@@ -221,9 +255,10 @@ func refresh_ui() -> void:
 	for i in front.blue.hand.size():
 		front.add_card(i)
 		if front.dash_origin and i == front.selected:
-			front.cards[i].get_node("Cost").text = str(front.friendly_cost(front.blue.hand[i]))
+			front.cards[i].get_node("Cost").text = str(front.target_cost(front.blue.hand[i],front.dash_origin))
+	var aid := front.aiming_aid()
 	for cell in front.slots:
-		cell.available = front.valid_destination(cell)
+		cell.available = not aid and front.valid_destination(cell)
 	front.overlay.queue_redraw()
 	front.gauge.preview(99)
 	front.forecast.text = ""

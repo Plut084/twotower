@@ -23,6 +23,8 @@ func _process(_delta: float) -> void:
 			front.highlighted.hovered = false
 			front.highlighted.queue_redraw()
 		front.highlighted = cell
+		if front.aiming_aid():
+			front.overlay.queue_redraw()
 		if cell:
 			cell.hovered = true
 			cell.queue_redraw()
@@ -36,11 +38,20 @@ func _process(_delta: float) -> void:
 			over_card = i
 		front.cards[i].position = p
 	front.inspect_piece(over_card,cell)
+	if front.details.visible:
+		var bounds := front.get_viewport_rect().size
+		var panel_size := front.details.size
+		var pos := point + Vector2(16,16)
+		if pos.x + panel_size.x > bounds.x:
+			pos.x = point.x - panel_size.x - 16
+		if pos.y + panel_size.y > bounds.y:
+			pos.y = point.y - panel_size.y - 16
+		front.details.position = pos.clamp(Vector2.ZERO, (bounds - panel_size).max(Vector2.ZERO))
 	front.update_forecast(point, over_card, cell)
 	var spell := front.selected_spell()
-	var area := front.affected_slots(spell,cell) if spell and front.valid_destination(cell) else []
-	if spell and front.valid_destination(cell) and front.friendly_use(front.blue.hand[front.selected],cell):
-		area = [cell]
+	var area := []
+	if spell and not front.aiming_aid() and front.valid_destination(cell):
+		area = [cell] if front.uses_attachment_or_command(front.blue.hand[front.selected],cell) else front.affected_slots(spell,cell)
 	if area != front.magic.preview:
 		front.magic.preview = area
 		if spell:
@@ -94,12 +105,15 @@ func _input(event: InputEvent) -> void:
 			elif front.swaps.size() < front.blue.deck.size():
 				front.swaps.append(i)
 		else:
+			var toggle: bool = front.selected == i and front.effect_of(front.blue.hand[i]) == front.Tactics.WOUND and not front.aid_attachment and not front.orders.active(front.side,front.Orders.BAN)
 			front.clear_selection()
+			front.aid_attachment = toggle
+			front.aim = null
 			front.grabbed = i
 			front.selected = i
 			front.press_point = event.position
 			front.status.text = front.card_hint(front.blue.hand[i])
-			if not front.slots.any(func(target): return front.valid_destination(target)):
+			if front.effect_of(front.blue.hand[i]) != front.Tactics.WOUND and not front.slots.any(func(target): return front.valid_destination(target)):
 				front.status.text = "当前没有合法目标 · 右键取消"
 		front.refresh_ui()
 		return
@@ -113,10 +127,13 @@ func _input(event: InputEvent) -> void:
 		else:
 			front.order(front.source,cell)
 	elif front.selected >= 0 and cell:
-		front.status.text = "目标无效 · 强化不可叠加，突进须选可行动单位和相邻空格"
-	elif cell and front.newly_deployed.has(cell.unit):
+		if not front.types[front.blue.hand[front.selected]] is Controller.Spell and not cell.unit and not front.dash_origin:
+			front.status.text = "部署需要己方后两列的空格，与敌兵距离至少 2 格"
+		else:
+			front.status.text = "目标无效 · 请选择高亮格子"
+	elif cell and front.newly_deployed.has(cell.unit) and not front._front_targeting.mobile(cell):
 		front.status.text = "新兵待命 · 下次获得行动权后可移动和攻击"
-	elif front.ready_unit(cell):
+	elif front.ready_unit(cell) or front._front_targeting.mobile(cell):
 		front.clear_selection()
 		front.source = cell
 		front.status.text = front.unit_summary(cell)
