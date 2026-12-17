@@ -72,6 +72,8 @@ func strike_power(unit,target,origin = null) -> int:
 	var team: int = unit.team
 	var orders := front.orders
 	var power: int = unit.stats.attack + isolated_bonus(unit,origin)
+	if unit.lightning_attack:
+		power += front.Tactics.LIGHTNING_BONUS
 	if unit.boon == front.Tactics.FIRE:
 		power += front.tactics.fire_damage
 	if orders.active(team,O.DESPERATE):
@@ -90,8 +92,6 @@ func strike_power(unit,target,origin = null) -> int:
 	else:
 		if orders.active(team,O.ASSAULT):
 			power += 5
-		if unit.boon == front.Tactics.LIGHTNING:
-			power += front.Tactics.LIGHTNING_BONUS
 		if unit.boon == front.Tactics.GUST and not front.retreat_cell(target):
 			power += front.Tactics.WALL_BONUS
 	return maxi(0,power)
@@ -147,6 +147,8 @@ func mobile(origin) -> bool:
 
 func move_limit(origin) -> int:
 	var limit := 2 if origin.unit.stats == front.Rules.CAVALRY else 1
+	if origin.unit.lightning_move:
+		limit += 1
 	if front.orders.active(front.side,O.HASTE):
 		limit += 1
 	if front.orders.active(front.side,O.RAIN):
@@ -190,10 +192,7 @@ func uses_attachment_or_command(kind: int, cell) -> bool:
 		return cell.unit.team != front.side
 	if cell.unit.team != front.side:
 		return false
-	var action := effect_of(kind)
-	if action == front.Tactics.WOUND:
-		return front.aid_attachment
-	return action != front.Tactics.NONE
+	return effect_of(kind) != front.Tactics.NONE
 
 
 func attachment_or_command_cost(kind: int) -> int:
@@ -220,7 +219,10 @@ func card_target(kind:int, cell) -> bool:
 			if cell.unit.sealed or front.orders.active(front.side,O.BAN):
 				return false
 			if data.attaches_to_enemy():
-				return data.effect == front.Effect.HEAL or cell.unit.shield > 0
+				match data.attachment_action():
+					front.Tactics.WOUND: return not cell.unit.healing_blocked
+					front.Tactics.JUDGMENT: return cell.unit.shielded()
+					_: return true
 		if kind == front.Tactics.GUARD:
 			return cell.unit.shield < front.Tactics.SHIELD_CAP
 		if effect_of(kind) == front.Tactics.CLEANSE:
@@ -229,8 +231,8 @@ func card_target(kind:int, cell) -> bool:
 			return not dash_cells(cell).is_empty()
 		return cell.unit.boon == front.Tactics.NONE
 	if data is Spell:
-		if data.effect == front.Effect.FIELD_AID:
-			return not front.aid_attachment and front.affected_slots(data,cell).any(func(c): return data.accepts(c,front.side))
+		if data.uses_square():
+			return front.affected_slots(data,cell).any(func(c): return data.accepts(c,front.side))
 		if data.effect == front.Effect.WIND:
 			return data.accepts(cell,front.side) and not front.landing_cells(kind,cell).is_empty()
 		if data.effect == front.Effect.RAIN:
@@ -246,6 +248,6 @@ func valid_destination(cell) -> bool:
 		return false
 	if front.selected >= 0:
 		if front.dash_origin:
-			return cell in front.landing_cells(front.blue.hand[front.selected],front.dash_origin)
-		return card_target(front.blue.hand[front.selected],cell)
+			return cell in front.landing_cells(front.mine.hand[front.selected],front.dash_origin)
+		return card_target(front.mine.hand[front.selected],cell)
 	return front.source != null and (can_step(front.source,cell) or can_strike(front.source,cell) or can_pray(front.source,cell))

@@ -26,6 +26,37 @@ func scenario(blue: Array, red := []) -> void:
 	game.balance = 20
 	orders.available = [blue,red]
 
+func check_single_use() -> void:
+	# 按牌面逐项验证，双条件军令分别从两条路径触发。
+	var actions := [
+		[O.SUPPLY],[O.RECRUIT],[O.CAST],[O.COMMAND],
+		[O.MOVE],[O.MOVE],[O.RECRUIT,O.SUPPLY],[O.CAST,O.COMMAND],
+		[O.ATTACK],[O.ATTACK],[O.RECRUIT],[O.COUNTER],
+		[O.HEAL],[O.SIEGE],[O.RECRUIT],[O.MOVE],
+		[O.ATTACK,O.SIEGE],[O.RECRUIT],[O.ATTACK,O.SIEGE],[O.RECRUIT],
+		[O.CAST,O.RECRUIT],[O.MOVE],[O.RECRUIT],[O.SIEGE]
+	]
+	for id in O.PERSONAL:
+		for team in 2:
+			for action in actions[id]:
+				var label: String = O.TITLES[id]
+				var other := O.RECRUIT if id == O.SUPPLY else O.SUPPLY
+				orders.available = [[],[]]
+				orders.available[team] = [id,O.FOG]
+				orders.available[1-team] = [other,O.FOG]
+				orders.price(2,team,action,true)
+				if id in [O.HEAVY,O.SHORTAGE]:
+					orders.consume(team,action,false)
+				check(orders.active(team,id),label+" 预览或条件不符不消耗")
+				orders.consume(team,action,true)
+				check(not orders.active(team,id),label+" 首次触发即失效")
+				for again in actions[id]:
+					check(orders.price(2,team,again,true)==2,label+" 不重复调整战势")
+					orders.consume(team,again,true)
+				check(orders.available[team]==[O.FOG] and orders.available[1-team]==[other,O.FOG],label+" 保留战场与对方军令")
+	orders.available = [[],[]]
+
+
 func run() -> void:
 	Engine.time_scale = 8
 	var court = preload("res://scenes/court.tscn").instantiate()
@@ -42,6 +73,7 @@ func run() -> void:
 	game.orders_enabled = false
 	cells = game.slots
 	orders = game.orders
+	check_single_use()
 	seed(491)
 	var previous := []
 	var fields := 0
@@ -52,7 +84,7 @@ func run() -> void:
 	for i in 10000:
 		var deal: Array = orders.draw_orders(previous)
 		check(deal[0] in O.PERSONAL and deal[1] in O.PERSONAL and deal[0] != deal[1],"专属位")
-		check(deal[2] in O.PUBLIC or deal[2] in O.FIELD or deal[2] in O.INSTANT,"公共位")
+		check(deal[2] in O.FIELD or deal[2] in O.INSTANT,"公共位")
 		for id in deal:
 			check(id not in previous,"连续去重")
 			seen[id] = true
@@ -62,7 +94,7 @@ func run() -> void:
 			instants += 1
 		previous = deal
 	print("10000 deals, field orders: ",fields," instant: ",instants)
-	check(seen.size()==40 and fields in range(2800,3200) and instants in range(2800,3200) and (10000-fields-instants) in range(3800,4200),"抽取分布")
+	check(seen.size()==40 and fields in range(6800,7200) and instants in range(2800,3200) and fields+instants==10000 and O.PERSONAL.size()==24,"抽取分布")
 	orders.dealt = [O.HASTE,O.AID,O.FOG]
 	orders.public_active = false
 	orders.finish_phase()
@@ -151,12 +183,12 @@ func run() -> void:
 	check(game.strike_power(cells[5].unit,cells[12])==11,"战意高昂")
 	orders.available[0] = [O.WALL,O.BREACH]
 	cells[5].unit.set_boon(game.Tactics.FIRE)
-	check(game.strike_power(cells[5].unit,game.castles[1])==27,"城防与烈焰叠加")
+	check(game.strike_power(cells[5].unit,game.castles[1])==23,"城防与烈焰叠加")
 	orders.reset()
 	for agree in [false,true]:
 		game.round_number += 1
 		orders.deal(game)
-		orders.dealt[2] = O.MUD
+		orders.dealt = [O.MUD,O.LIGHT,O.RAIN]
 		while orders.busy:
 			await process_frame
 		orders.confirm_phase()
@@ -169,6 +201,7 @@ func run() -> void:
 			await process_frame
 		orders.confirm_phase()
 		await orders.finished
+		check(game.step_price()==game.step_cost+1 and orders.price(game.step_cost,1,O.MOVE)==game.step_cost-1,"原公共军令只影响持有方")
 		for team in 2:
 			check(orders.active(team,orders.dealt[2])==agree,"同意或封存")
 		check(orders.history.ids[2]==(orders.dealt[2] if agree else -1),"历史记录保密")

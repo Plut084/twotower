@@ -1,6 +1,16 @@
 [gd_resource type="Resource" format=3 uid="uid://c7a3u2821xebr"]
 
 [ext_resource type="Script" uid="uid://o6shs1kn7dju" path="res://scripts/cards/battle_rules.gd" id="1"]
+[ext_resource type="Script" uid="uid://d2f5ty8b84haq" path="res://scripts/cards/spell.gd" id="2_655ge"]
+[ext_resource type="Resource" uid="uid://by4pxqerk8uap" path="res://resources/spells/fireball.tres" id="3_peow6"]
+[ext_resource type="Resource" uid="uid://i1h28wmfliwv" path="res://resources/spells/arrow_rain.tres" id="4_dq7gx"]
+[ext_resource type="Resource" uid="uid://3qeqljd4hrfr" path="res://resources/spells/holy_light.tres" id="5_n8ser"]
+[ext_resource type="Resource" uid="uid://5r613te5f3pn" path="res://resources/spells/frost.tres" id="6_uvwlg"]
+[ext_resource type="Resource" uid="uid://cgmnrwsbsh76" path="res://resources/spells/thunder.tres" id="7_h03lq"]
+[ext_resource type="Resource" uid="uid://d05rlpdncmvik" path="res://resources/spells/field_aid.tres" id="8_cqfoa"]
+[ext_resource type="Resource" uid="uid://d0ynfa38g6hlf" path="res://resources/spells/shatter.tres" id="9_mhvlp"]
+[ext_resource type="Resource" uid="uid://bulmx3g6m6g7m" path="res://resources/spells/crosswind.tres" id="10_tiy5t"]
+[ext_resource type="Resource" uid="uid://bpumfnbvpjb78" path="res://resources/spells/holy_shield.tres" id="11_rxbuw"]
 
 [resource]
 script = ExtResource("1")

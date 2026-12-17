@@ -38,11 +38,52 @@ func run() -> void:
 	ally.unit.hp = 1
 	await game.play_card(0,ally)
 	check(ally.unit.hp == 1 + game.types[8].power and game.blue.discard.count(8) == 1, "战地医援与弃牌")
+	game.balance = 20
+	var victim = enemy.unit
+	victim.hp = victim.stats.max_hp
+	victim.set_boon(game.Tactics.BLESS)
+	check(game.target_cost(8,ally)==2 and game.target_cost(8,enemy)==2,"战地医援直施和封魔均为两费")
+	check(game.target_cost(5,ally)==1 and game.target_cost(5,enemy)==1,"圣光术直施和禁疗均为一费")
+	game.blue.hand.assign([8])
+	await game.play_card(0,enemy)
+	check(game.balance==18 and victim.sealed and not victim.healing_blocked and victim.boon==game.Tactics.BLESS,"战地医援对敌封魔并保留圣盾")
+	check(not game.card_target(5,enemy) and not game.card_target(11,enemy),"封魔禁止禁疗与圣裁")
+	victim.cleanse()
+	game.balance = 20
+	game.blue.hand.assign([5,11,11,3,3,11])
+	await game.play_card(0,enemy)
+	check(game.balance==19 and victim.healing_blocked and not game.card_target(5,enemy) and game.card_target(8,enemy) and victim.boon==game.Tactics.BLESS,"即时禁疗不覆盖圣盾")
+	victim.hp -= 1
+	check(not victim.can_heal(),"禁疗生效")
+	victim.cleanse()
+	check(victim.can_heal(),"可净化禁疗")
+	var prior: int = victim.hp
+	await game.play_card(0,enemy)
+	check(game.balance==17 and not victim.shielded() and victim.hp==prior and not game.card_target(11,enemy),"圣裁只移除圣盾")
+	victim.add_shield(6)
+	victim.set_boon(game.Tactics.BLESS)
+	await game.play_card(0,enemy)
+	check(game.balance==15 and victim.hp==prior-6 and not victim.shielded(),"圣裁清盾后造成原护盾值伤害")
+	victim.frozen = 1
+	victim.frozen_during_attack = true
+	victim.set_boon(game.Tactics.BLESS)
+	await game.play_card(0,enemy)
+	check(victim.hp==prior-6 and not victim.frozen and not victim.frozen_during_attack,"火球被挡后解冻")
+	victim.frozen = 1
+	victim.hp = victim.stats.max_hp
+	ally.unit.hp = ally.unit.stats.max_hp
+	await game.play_card(0,ally)
+	check(victim.frozen==1 and ally.unit.boon==game.Tactics.FIRE,"附着烈焰时尚未解冻")
+	await game.order(ally,enemy)
+	check(victim.frozen==0 and victim.hp==victim.stats.max_hp-ally.unit.stats.attack-game.tactics.fire_damage and ally.unit.hp==ally.unit.stats.max_hp,"烈焰伤害后解冻且不补反击")
+	victim.add_shield(12)
+	await game.play_card(0,enemy)
+	check(enemy.unit==null,"圣裁击杀")
 	game.reset_match()
 	check(game.stage == game.Stage.EXCHANGE and game.army(1).is_empty() and game.blue.discard.is_empty(), "重新开局")
 	game.free()
 	var tutorial = preload("res://scenes/training.tscn").instantiate()
 	root.add_child(tutorial)
-	check(tutorial.blue.hand == [0,1,13,5] and tutorial.castles[1].hp == 24, "教程开局")
+	check(tutorial.blue.hand == [0,1,13,5] and tutorial.castles[1].hp == 20, "教程开局")
 	print("Battle failures: ",failures)
 	quit(failures)

@@ -26,12 +26,29 @@ func can_heal() -> bool:
 	return not healing_blocked and hp < stats.max_hp
 const Tactics = preload("res://scripts/cards/tactics.gd")
 var boon := Tactics.NONE
-var boon_turns := 0
+var lightning_move := false
+var lightning_attack := false
 
 func set_boon(action: int) -> void:
 	boon = action
-	boon_turns = 0 if boon == Tactics.NONE else (1 if boon == Tactics.SUNDER else 2)
+	lightning_move = action == Tactics.LIGHTNING
+	lightning_attack = action == Tactics.LIGHTNING
 	queue_redraw()
+
+func lightning_shield_ready() -> bool:
+	return lightning_move and lightning_attack
+
+
+func trigger_lightning(attack: bool, amount: int) -> void:
+	if lightning_shield_ready():
+		add_shield(amount)
+	if attack:
+		lightning_attack = false
+	else:
+		lightning_move = false
+	if not lightning_attack and not lightning_move:
+		set_boon(Tactics.NONE)
+
 
 func breaks_shield() -> bool:
 	return stats == preload("res://resources/axeman.tres") or boon == Tactics.SUNDER

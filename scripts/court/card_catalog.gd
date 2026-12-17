@@ -38,7 +38,7 @@ func _init(scene: Controller) -> void:
 func load_cards(model, in_battle := false) -> void:
 	data = [model.swordsman, model.archer, model.spearman] + model.rules.spells
 	data.append_array(model.Rules.EXTRA_TROOPS)
-	counts = model.blue.starting_counts.duplicate() if in_battle else model.rules.load_deck(deck_path)
+	counts = model.mine.starting_counts.duplicate() if in_battle else model.rules.load_deck(deck_path)
 	match_only = in_battle
 	for i in data.size():
 		actions.append(data[i].attachment_action() if data[i] is Spell else Tactics.troop_order(i,model.rules))
@@ -71,7 +71,7 @@ func select_card(i: int) -> void:
 
 func cards() -> void:
 	court._court_pages.heading("卡 牌 一 览")
-	if court.catalog_origin != "pause":
+	if court.catalog_origin != "pause" and not (court.game and court.game.net):
 		court.button("备 战", Rect2(812,78,154,50), court._card_catalog.open_prepare, true)
 	for i in 4:
 		court.button(["全部","士兵","法术","军令"][i],Rect2(117+i*134,150,122,46),filter_cards.bind(i),i==category,17)
@@ -125,14 +125,13 @@ func cards() -> void:
 		var id := chosen - data.size()
 		Emblem.place(detail,id,Vector2(169,105),8)
 		court.label(detail,Orders.TITLES[id],Rect2(0,186,338,46),30,court.GOLD)
-		var field := id in Orders.FIELD
 		var personal := id in Orders.PERSONAL
-		var category_name := "常规军令 · 仅专属位" if personal else ("战场军令 · 仅公共位" if field else "公共专属军令")
+		var category_name := "专属军令" if personal else "战场军令 · 仅公共位"
 		if id in Orders.INSTANT:
 			category_name = "即时军令 · 仅公共位"
 		court.label(detail,category_name,Rect2(0,241,338,35),17,court.MUTED)
 		court.label(detail,Orders.description(id),Rect2(0,280,338,70),19,court.PAPER)
-		var timing := "本轮首次符合条件时触发" if personal else ("双方同意后持续整轮" if field else "双方同意后，各自首次触发")
+		var timing := "本轮首次符合条件时触发" if personal else "双方同意后持续整轮"
 		if id in Orders.INSTANT:
 			timing = "双方同意后立即结算"
 		court.label(detail,timing,Rect2(0,354,338,94),17,court.GOLD)
