@@ -51,7 +51,7 @@ func _process(_delta: float) -> void:
 	var spell := front.selected_spell()
 	var area := []
 	if spell and not front.aiming_aid() and front.valid_destination(cell):
-		area = [cell] if front.uses_attachment_or_command(front.blue.hand[front.selected],cell) else front.affected_slots(spell,cell)
+		area = [cell] if front.uses_attachment_or_command(front.mine.hand[front.selected],cell) else front.affected_slots(spell,cell)
 	if area != front.magic.preview:
 		front.magic.preview = area
 		if spell:
@@ -60,11 +60,11 @@ func _process(_delta: float) -> void:
 
 
 func on_castle(point:Vector2) -> bool:
-	return Rect2(990,210,245,303).has_point(point)
+	return Rect2(990 if front.local_team == 0 else 45,210,245,303).has_point(point)
 
 
 func _input(event: InputEvent) -> void:
-	if front.stage not in [front.Stage.PLAN,front.Stage.EXCHANGE]:
+	if not front.can_input() or front.stage not in [front.Stage.PLAN,front.Stage.EXCHANGE]:
 		return
 	if event is InputEventMouseMotion and front.grabbed >= 0:
 		if event.position.distance_to(front.press_point)>6:
@@ -77,7 +77,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 		front.clear_selection()
-		front.status.text = "选择手牌或场上的蓝方士兵" if front.stage == front.Stage.PLAN else "选择要换掉的牌"
+		front.status.text = "选择手牌或场上的己方士兵" if front.stage == front.Stage.PLAN else "选择要换掉的牌"
 		front.refresh_ui()
 		return
 	if event.button_index != MOUSE_BUTTON_LEFT:
@@ -102,32 +102,30 @@ func _input(event: InputEvent) -> void:
 		if front.stage == front.Stage.EXCHANGE:
 			if i in front.swaps:
 				front.swaps.erase(i)
-			elif front.swaps.size() < front.blue.deck.size():
+			elif front.swaps.size() < front.mine.deck.size():
 				front.swaps.append(i)
 		else:
-			var toggle: bool = front.selected == i and front.effect_of(front.blue.hand[i]) == front.Tactics.WOUND and not front.aid_attachment and not front.orders.active(front.side,front.Orders.BAN)
 			front.clear_selection()
-			front.aid_attachment = toggle
 			front.aim = null
 			front.grabbed = i
 			front.selected = i
 			front.press_point = event.position
-			front.status.text = front.card_hint(front.blue.hand[i])
-			if front.effect_of(front.blue.hand[i]) != front.Tactics.WOUND and not front.slots.any(func(target): return front.valid_destination(target)):
+			front.status.text = front.card_hint(front.mine.hand[i])
+			if not front.slots.any(func(target): return front.valid_destination(target)):
 				front.status.text = "当前没有合法目标 · 右键取消"
 		front.refresh_ui()
 		return
 	if front.stage != front.Stage.PLAN:
 		return
-	if front.source and on_castle(event.position) and front.can_strike(front.source,front.castles[1]):
-		front.order(front.source,front.castles[1])
+	if front.source and on_castle(event.position) and front.can_strike(front.source,front.castles[1-front.local_team]):
+		front.order(front.source,front.castles[1-front.local_team])
 	elif front.valid_destination(cell):
 		if front.selected >= 0:
 			front.play_card(front.selected,cell)
 		else:
 			front.order(front.source,cell)
 	elif front.selected >= 0 and cell:
-		if not front.types[front.blue.hand[front.selected]] is Controller.Spell and not cell.unit and not front.dash_origin:
+		if not front.types[front.mine.hand[front.selected]] is Controller.Spell and not cell.unit and not front.dash_origin:
 			front.status.text = "部署需要己方后两列的空格，与敌兵距离至少 2 格"
 		else:
 			front.status.text = "目标无效 · 请选择高亮格子"

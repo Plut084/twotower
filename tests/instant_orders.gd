@@ -56,10 +56,21 @@ func apply(id: int,agree := true,swap := false) -> void:
 	while phase.busy:
 		await process_frame
 	phase.vote(agree)
+	var saw_flip := false
+	var saw_face := false
+	var saw_flare := false
 	while phase.busy:
+		saw_flip = saw_flip or phase.cards[2].scale.x < 0.5
+		saw_face = saw_face or (phase.emblems[2].visible and phase.cards[2].scale.x > 1.05)
+		saw_flare = saw_flare or phase.flare.visible
+		if ui.visible:
+			check(ui.confirm.disabled,"动画中锁定确认")
 		await process_frame
+	check(saw_flip == agree and saw_face == agree and saw_flare == agree,"翻牌 %s 展示 %s 生效 %s" % [saw_flip,saw_face,saw_flare])
 	if agree:
 		check(ui.visible and ui.kind==id,"结算界面")
+		check(phase.cards[2].position==phase.DOCK and phase.faces[2].text==phase.face_text(id),"保留军令卡面")
+		check(ui.confirm.visible and not ui.confirm.disabled,"动画后可确认")
 		if id == O.MULLIGAN:
 			if swap:
 				var point: Vector2 = ui.selection_faces[0].get_global_rect().get_center()
@@ -68,6 +79,8 @@ func apply(id: int,agree := true,swap := false) -> void:
 				ui.toggle(1)
 				check(ui.chosen == [0],"补牌不足限制数量")
 			ui.advance()
+			while phase.busy:
+				await process_frame
 		await process_frame
 		ui.advance()
 	else:
@@ -81,7 +94,7 @@ func apply(id: int,agree := true,swap := false) -> void:
 
 
 func run() -> void:
-	Engine.time_scale = 8
+	Engine.time_scale = 2
 	game = preload("res://scenes/front.tscn").instantiate()
 	root.add_child(game)
 	game.stage = game.Stage.BATTLE

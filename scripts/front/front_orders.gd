@@ -11,11 +11,10 @@ enum {
 	FOG, RAIN, BAN, SUN, DECAY, MORALE, WALL, ALONE,
 	MULLIGAN, RESUPPLY, STOCKPILE, REDRAW, RECOVER, REVEAL, TRADE, ENLIST
 }
-const PERSONAL := [SUPPLY, RECRUIT, CAST, COMMAND, RESERVE, ASSAULT, PREPARE, RIPOSTE, AID, BREACH, REGROUP, HASTE]
-const PUBLIC := [LIGHT,MUD,LEVY,TURBULENCE,DESPERATE,FORTIFY,SHORTAGE,DRUM,MANA,HEAVY,CONSCRIPT,SACRIFICE]
+const PERSONAL := [SUPPLY, RECRUIT, CAST, COMMAND, RESERVE, ASSAULT, PREPARE, RIPOSTE, AID, BREACH, REGROUP, HASTE,
+	LIGHT,MUD,LEVY,TURBULENCE,DESPERATE,FORTIFY,SHORTAGE,DRUM,MANA,HEAVY,CONSCRIPT,SACRIFICE]
 const FIELD := [FOG,RAIN,BAN,SUN,DECAY,MORALE,WALL,ALONE]
 const INSTANT_WEIGHT := 30
-const FIELD_WEIGHT := 30
 const INSTANT := [MULLIGAN,RESUPPLY,STOCKPILE,REDRAW,RECOVER,REVEAL,TRADE,ENLIST]
 const TITLES := [
 	"补给令","征兵令","施法令","号令","轻装行军","泥泞道路","战时征调","魔力乱流",
@@ -56,6 +55,8 @@ static func description(id: int) -> String:
 const TINTS := [Color("#93dffa"), Color("#ffa98f"), Color("#ebc481")]
 
 var instant := preload("res://scripts/front/instant_orders.gd").new()
+var prior_hand: Array[int] = []
+var flare := Node2D.new()
 var public_footer: Label
 var dealt := [SUPPLY, RECRUIT, LIGHT]
 var available := [[], []]
@@ -103,6 +104,7 @@ func card_label(front, panel: Panel, value: String, y: int, height: int, points:
 
 
 func build(front) -> void:
+	net = front.net
 	color = Color("#111726f5")
 	size = Vector2(1280, 720)
 	z_index = 20
@@ -141,6 +143,9 @@ func build(front) -> void:
 	consent.pressed.connect(vote.bind(true))
 	decline.pressed.connect(vote.bind(false))
 	proceed.pressed.connect(confirm_phase)
+	add_child(flare)
+	flare.draw.connect(draw_flare)
+	flare.hide()
 	add_child(instant)
 	instant.setup(front,self)
 	instant.completed.connect(close_phase)
@@ -152,7 +157,20 @@ func add_label(front, value:String, rect:Rect2, font_size:int, tint:Color) -> La
 	return label
 
 
+func reset_cards() -> void:
+	if sequence:
+		sequence.kill()
+	flare.hide()
+	heading.modulate = Color.WHITE
+	hint.modulate = Color.WHITE
+	for i in cards.size():
+		cards[i].position = Vector2(192+i*309,168)
+		cards[i].scale = Vector2.ONE
+		cards[i].modulate = Color.WHITE
+
+
 func reset() -> void:
+	reset_cards()
 	instant.clear()
 	history.clear()
 	active_round = 0
@@ -163,6 +181,7 @@ func reset() -> void:
 	busy = false
 
 
+var net
 var teaching := false
 
 
@@ -170,12 +189,8 @@ func draw_orders(previous: Array) -> Array:
 	var pool := PERSONAL.filter(func(id): return id not in previous)
 	pool.shuffle()
 	var choices := INSTANT.filter(func(id): return id not in previous and instant.eligible(id))
-	# 即时池无可用效果时，保留另外两组的相对权重。
-	var other_weight := 100 - INSTANT_WEIGHT
-	var roll := randi_range(1,other_weight if choices.is_empty() else 100)
-	if roll <= other_weight:
-		var shared := FIELD if roll <= FIELD_WEIGHT else PUBLIC
-		choices = shared.filter(func(id): return id not in previous)
+	if choices.is_empty() or randi_range(1,100) > INSTANT_WEIGHT:
+		choices = FIELD.filter(func(id): return id not in previous)
 	return [pool[0],pool[1],choices.pick_random()]
 
 
@@ -187,12 +202,13 @@ func deal(front, tutorial := false) -> void:
 	active_round = front.round_number
 	teaching = tutorial
 	dealt = draw_orders(previous)
+	prior_hand.assign(front.mine.hand)
 
 	# 红方只根据公开局势投票。落后时愿意增加变化，领先时倾向保守。
 	var hp_gap: int = front.castles[1].hp - front.castles[0].hp
 	red_agrees = randf() < (0.8 if hp_gap < 0 else (0.4 if hp_gap > 0 else 0.65))
 	if teaching:
-		dealt = [COMMAND, CAST, LEVY]
+		dealt = [COMMAND, CAST, RAIN]
 		red_agrees = true
 	decided = false
 	public_active = false
@@ -231,6 +247,9 @@ func show_confirmation() -> void:
 
 
 func confirm_phase() -> void:
+	if net:
+		net.submit("ok",[])
+		return
 	if busy or not visible or not proceed.visible:
 		return
 	if decided:
@@ -262,7 +281,7 @@ func show_votes() -> void:
 
 func reveal(i: int) -> void:
 	if i == 2:
-		public_footer.text = "战场军令 · 持续整轮" if dealt[i] in FIELD else "双方各一次"
+		public_footer.text = "战场军令 · 持续整轮"
 		if dealt[i] in INSTANT:
 			public_footer.text = "即时军令 · 立即结算"
 			public_footer.add_theme_color_override("font_color",Color("#ff994d"))
@@ -288,6 +307,9 @@ func face_text(id:int) -> String:
 
 
 func vote(agree:bool) -> void:
+	if net:
+		net.submit("vote",[agree])
+		return
 	if not consent.visible or busy or decided or not visible:
 		return
 	decided = true
@@ -295,7 +317,12 @@ func vote(agree:bool) -> void:
 	sequence = create_tween()
 	hint.text = "蓝方%s   ·   红方%s" % ["同意" if agree else "拒绝","同意" if red_agrees else "拒绝"]
 	public_active = agree and red_agrees
-	if public_active:
+	if public_active and dealt[2] in INSTANT:
+		consent.hide()
+		decline.hide()
+		present_instant()
+		return
+	elif public_active:
 		flip([2])
 	else:
 		seals[2].text = "封"
@@ -309,20 +336,58 @@ func vote(agree:bool) -> void:
 
 
 func vote_complete() -> void:
-	if public_active and dealt[2] in INSTANT:
-		hint.text = "双方同意 · 即时军令生效"
-		sequence = create_tween()
-		sequence.tween_interval(0.95)
-		sequence.tween_callback(open_instant)
-		return
 	proceed.text = "开始行动"
 	busy = false
 	proceed.show()
 
 
-func open_instant() -> void:
-	busy = false
-	instant.start(dealt[2])
+func draw_flare() -> void:
+	for i in 24:
+		var angle := TAU*i/24
+		var pos := Vector2(cos(angle)*204,sin(angle)*232)
+		var radius := 6 if i%3 == 0 else 3
+		flare.draw_rect(Rect2(pos-Vector2.ONE*radius,Vector2.ONE*radius*2),GOLD_FX)
+		flare.draw_line(pos*0.88,pos*0.94,GOLD_FX,2)
+
+
+const GOLD_FX := Color("#ffce70")
+const DOCK := Vector2(76,188)
+
+
+func present_instant(report := [], after_swap := false, exchanged := 0) -> void:
+	busy = true
+	proceed.hide()
+	var card := cards[2]
+	if after_swap:
+		card.position = DOCK
+		heading.modulate.a = 0
+		hint.modulate.a = 0
+		for i in 2:
+			cards[i].modulate.a = 0
+		instant.start(dealt[2],report,exchanged)
+		return
+	if sequence:
+		sequence.kill()
+	sequence = create_tween()
+	hint.text = "双方同意   ·   揭晓公共军令"
+	sequence.tween_property(card,"position",Vector2(501,180),0.32).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	for item in [cards[0],cards[1],hint,heading]:
+		sequence.parallel().tween_property(item,"modulate:a",0.0,0.23)
+	sequence.tween_property(card,"scale",Vector2(0.015,1.16),0.17).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	sequence.tween_callback(reveal.bind(2))
+	sequence.tween_property(card,"scale",Vector2.ONE*1.16,0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	sequence.parallel().tween_property(card,"modulate",Color.WHITE,0.32)
+	sequence.tween_interval(0.62)
+	flare.position = Vector2(640,340)
+	sequence.tween_callback(flare.show)
+	sequence.tween_property(flare,"scale",Vector2.ONE*1.5,0.42).from(Vector2.ONE*0.86).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	sequence.parallel().tween_property(flare,"modulate:a",0.0,0.42).from(1.0)
+	sequence.parallel().tween_property(card,"modulate",Color(1.45,1.31,1.12),0.12)
+	sequence.tween_callback(flare.hide)
+	sequence.tween_property(card,"position",DOCK,0.36).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	sequence.parallel().tween_property(card,"scale",Vector2.ONE,0.36)
+	sequence.parallel().tween_property(card,"modulate",Color.WHITE,0.28)
+	sequence.tween_callback(instant.start.bind(dealt[2],report,exchanged))
 
 
 func close_phase() -> void:
@@ -341,7 +406,7 @@ func finish_phase() -> void:
 	hide()
 	instant.clear()
 	available = [[dealt[0]], [dealt[1]]]
-	if public_active and dealt[2] not in INSTANT:
+	if public_active and dealt[2] in FIELD:
 		for team_orders in available:
 			team_orders.append(dealt[2])
 	history.ids = [dealt[0],dealt[1],dealt[2] if public_active else -1]

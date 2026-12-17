@@ -69,11 +69,11 @@ func button_style(fill: Color, border: Color) -> StyleBoxFlat:
 
 
 func add_card(i: int) -> void:
-	var kind: int = battle.blue.hand[i]
+	var kind: int = battle.mine.hand[i]
 	var card := make_card_face(kind, i in battle.swaps or battle.selected == i, i in battle.swaps)
 	card.position = card_position(i)
 	battle.cards.append(card)
-	if battle.stage == battle.Stage.BATTLE or battle.stage == battle.Stage.END or (battle.stage == battle.Stage.PLAN and not battle.card_enabled(kind)):
+	if not battle.can_input() or battle.stage == battle.Stage.BATTLE or battle.stage == battle.Stage.END or (battle.stage == battle.Stage.PLAN and not battle.card_enabled(kind)):
 		card.modulate = Color("#b1aec3")
 
 
@@ -100,12 +100,13 @@ func make_card_face(kind: int, marked := false, swapping := false) -> Panel:
 	else:
 		var body := Body.new()
 		body.kind = kind
+		body.side = battle.local_team
 		portrait = body
 		portrait.position = Vector2(44, 80)
 		detail = "攻%d  血%d" % [data.attack, data.max_hp]
 	portrait.scale = Vector2(2, 2)
 	card.add_child(portrait)
-	var cost := caption(str(battle.cost_of(kind)),Rect2(1,1,27,27),17,Color("#fff5c5"))
+	var cost := caption(str(battle.orders.price(clampi(data.cost,1,5),battle.local_team,battle.direct_order(kind))),Rect2(1,1,27,27),17,Color("#fff5c5"))
 	cost.name = "Cost"
 	cost.reparent(card,false)
 	var title := caption(battle.card_name(kind), Rect2(27, 3, 58, 24), 15, battle.PAPER)
@@ -132,7 +133,7 @@ func draw_card_frame(card: Panel, border: Color, marked: bool) -> void:
 
 
 func card_position(i: int) -> Vector2:
-	return Vector2(640 - (battle.blue.hand.size() - 1) * 49 + i * 98 - 44, 590 - (8 if i in battle.swaps or battle.selected == i else 0))
+	return Vector2(640 - (battle.mine.hand.size() - 1) * 49 + i * 98 - 44, 590 - (8 if i in battle.swaps or battle.selected == i else 0))
 
 
 func refresh_castles() -> void:

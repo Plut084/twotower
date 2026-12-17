@@ -84,11 +84,9 @@ func run() -> void:
 			front.balance = points
 			var action = front.choose_enemy_action()
 			if action.has("card"):
-				front.aid_attachment = action.get("aid_attachment",false)
 				check(front.card_target(kind,action.cell),"卡牌目标 %d" % kind)
 				if action.has("landing"):
 					check(action.landing in front.landing_cells(kind,action.cell),"落点 %d" % kind)
-				front.aid_attachment = false
 			elif action.has("origin"):
 				check(front.can_strike(action.origin,action.cell) or front.can_step(action.origin,action.cell),"行动 %d" % kind)
 	print("Card scenarios: ",front.types.size()*2)

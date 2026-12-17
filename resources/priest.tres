@@ -1,9 +1,8 @@
-[gd_resource type="Resource" format=3]
+[gd_resource type="Resource" format=3 uid="uid://b5hclgcygmlfm"]
 
-[ext_resource type="Script" path="res://scripts/cards/stats.gd" id="1"]
+[ext_resource type="Script" uid="uid://ddgjytp4rvjnx" path="res://scripts/cards/stats.gd" id="1"]
 
 [resource]
 script = ExtResource("1")
-cost = 2
 attack = 6
 max_hp = 18

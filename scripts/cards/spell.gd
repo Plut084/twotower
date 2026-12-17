@@ -18,16 +18,16 @@ func attachment_price() -> int:
 func attachment_action() -> int:
 	const Tactics = preload("res://scripts/cards/tactics.gd")
 	match effect:
-		Effect.HEAL: return Tactics.SEAL
+		Effect.HEAL: return Tactics.WOUND
 		Effect.HOLY_SHIELD: return Tactics.JUDGMENT
 		Effect.SHATTER: return Tactics.ICE_ARMOR
 		Effect.THUNDER: return Tactics.LIGHTNING
-		Effect.FIELD_AID: return Tactics.WOUND
+		Effect.FIELD_AID: return Tactics.SEAL
 		Effect.WIND: return Tactics.GUST
 	return Tactics.FIRE + effect if effect <= Effect.FROST else Tactics.NONE
 
 func attaches_to_enemy() -> bool:
-	return effect in [Effect.HEAL, Effect.HOLY_SHIELD]
+	return effect in [Effect.HEAL, Effect.FIELD_AID, Effect.HOLY_SHIELD]
 
 func supports_attachment() -> bool:
 	return attachment_action() >= 0
@@ -44,8 +44,10 @@ func summary() -> String:
 		return "圣盾抵挡下次伤害"
 	if effect == Effect.WIND:
 		return "上下平移 1 格"
+	if effect == Effect.FIRE:
+		return "伤害 %d，结算后解冻" % power
 	return ["伤害 %d", "整行伤害 %d", "治疗 %d", "冻结 %d 个行动阶段",
-		"相邻伤害 %d", "田字格治疗 %d", "基础伤害 %d，冻结时翻倍"][effect] % power
+		"田字格伤害 %d，有护盾值时 +2", "田字格治疗 %d", "基础伤害 %d，冻结时翻倍"][effect] % power
 
 func instruction() -> String:
 	if effect == Effect.HOLY_SHIELD:
@@ -53,11 +55,11 @@ func instruction() -> String:
 	if effect == Effect.WIND:
 		return "选中一名敌兵，再选择其正上方或正下方的相邻空格，将其移至该格"
 	return [
-		"选中一名敌军，造成 %d 点伤害",
+		"对一名敌军造成 %d 点伤害，结算后解除其冻结",
 		"选择敌方一行，对行内每名敌军造成 %d 点伤害",
 		"为伤兵恢复 %d 点生命，溢出部分转为最多 5 点护盾",
 		"选中一名敌军，使其冻结 %d 个行动阶段",
-		"选中一名敌军，对其及上下左右相邻的敌军各造成 %d 点伤害",
+		"选择田字格范围，对四格内每名敌军各造成 %d 点伤害，目标有护盾值时伤害 +2",
 		"选择田字格范围，为四格内每名友军恢复最多 %d 点生命",
 		"选中一名敌军，造成 %d 点伤害，目标处于冻结时伤害翻倍"
 	][effect] % power
@@ -71,10 +73,12 @@ func overflow_shield(unit, amount := -1, decay := false) -> int:
 func heals() -> bool:
 	return effect in [Effect.HEAL, Effect.FIELD_AID]
 
-func hits_neighbors() -> bool:
-	return effect == Effect.THUNDER
+func uses_square() -> bool:
+	return effect in [Effect.THUNDER,Effect.FIELD_AID]
 
 func damage_to(unit) -> int:
+	if effect == Effect.THUNDER and unit.shield > 0:
+		return power + 2
 	return power * 2 if effect == Effect.SHATTER and unit.frozen > 0 else power
 
 func accepts(slot, team: int) -> bool:

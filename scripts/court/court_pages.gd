@@ -18,6 +18,7 @@ func home() -> void:
 	title.add_theme_constant_override("shadow_outline_size",14)
 	court.label(court.page,"━━  ◆    T W I N    K E E P    ◆  ━━",Rect2(350,202,580,36),20,court.PAPER)
 	court.button("开 始 对 战",Rect2(474,268,332,66),court.start,true,25)
+	court.nav("联 机 对 战",Rect2(490,610,300,56),"online",true)
 	var lesson = court.button("新 手 教 程",Rect2(490,346,300,56),court.start.bind(true))
 	lesson.accent = court.BLUE
 	court.nav("卡 牌 一 览",Rect2(490,412,300,56),"cards")
@@ -41,8 +42,12 @@ func pause_menu() -> void:
 func confirm_page(which: String) -> void:
 	court.frame(Rect2(374,222,532,276))
 	var question := {"quit":"退出游戏？","leave":"返回主菜单？","restart":"重新开局？"}
+	var warning := "当前对局的进度将会丢失。"
+	if which == "leave" and court.game.net:
+		question.leave = "退出联机对战？"
+		warning = "对战仍在进行，退出将结束双方的对局。"
 	court.label(court.page,question[which],Rect2(390,260,500,54),29,court.GOLD)
-	court.label(court.page,"感谢游玩《双堡对阵》" if which == "quit" else "当前对局的进度将会丢失。",Rect2(390,319,500,38),19,court.MUTED)
+	court.label(court.page,"感谢游玩《双堡对阵》" if which == "quit" else warning,Rect2(390,319,500,38),19,court.MUTED)
 	court.button("取消",Rect2(422,392,202,55),court.back)
 	court.button("确定",Rect2(656,392,202,55),court.accept.bind(which),true)
 
@@ -75,8 +80,8 @@ func guide() -> void:
 		["部署与行军","部署在己方后两列，须与敌兵至少相隔 2 格（按横竖步数）。新兵下次接权可移动、攻击各一次。"],
 		["攻击与反击","点击己方单位再选目标。射程内会免费反击，伤害同时结算。冻结可阻止反击。"],
 		["战术指令","坚守和援射花 %d 战势，突进花 %d 战势并需选落点。右键取消，主动让权给对方 %d 点。" % [court.tactics.command_cost,court.tactics.dash_cost,court.pass_points]],
-		["法术附着","直施和附着分别计费，指向目标可预览。圣光对敌封魔，圣盾术对敌圣裁。封魔永久阻止新法术附着，仍可接受士兵指令。"],
-		["军令翻牌","公共位须双方同意。即时军令立刻结算，公共专属各一次，战场军令持续整轮。"]]
+		["法术附着","直施和附着分别计费，指向目标可预览。圣光术禁疗，战地医援封魔，圣盾术圣裁。封魔永久阻止新法术附着，仍可接受士兵指令。"],
+		["军令翻牌","双方各抽一张专属军令。公共位须双方同意，战场军令持续整轮，即时军令立即结算。"]]
 	for i in chapters.size():
 		var y := 142 + i*63
 		court.label(court.page,"◆  "+chapters[i][0],Rect2(122,y,190,54),21,court.GOLD,HORIZONTAL_ALIGNMENT_LEFT)

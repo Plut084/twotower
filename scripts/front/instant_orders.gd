@@ -7,6 +7,9 @@ var orders
 var kind := -1
 var chosen: Array[int] = []
 var picking := false
+var animation: Tween
+var arrivals: Array[int] = []
+const CENTER := 826
 var content := Control.new()
 var confirm: Button
 var note: Label
@@ -16,13 +19,13 @@ var selection_faces: Array[Panel] = []
 func setup(battle, phase) -> void:
 	front = battle
 	orders = phase
-	color = Color("#111726")
+	color = Color.TRANSPARENT
 	size = Vector2(1280,720)
 	add_child(content)
 	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	note = front.caption("",Rect2(60,505,1160,56),18,front.GOLD)
+	note = front.caption("",Rect2(388,525,876,46),18,front.GOLD)
 	note.reparent(self,false)
-	confirm = front.make_button("",Rect2(528,580,224,54))
+	confirm = front.make_button("",Rect2(714,590,224,54))
 	confirm.reparent(self,false)
 	confirm.add_theme_stylebox_override("normal",front.button_style(Color("#64462c"),front.GOLD))
 	confirm.pressed.connect(advance)
@@ -30,6 +33,9 @@ func setup(battle, phase) -> void:
 
 
 func clear() -> void:
+	if animation:
+		animation.kill()
+	arrivals.clear()
 	hide()
 	picking = false
 	kind = -1
@@ -71,14 +77,58 @@ func eligible(id: int) -> bool:
 
 
 func line(value: String,y: int,points: int,tint: Color) -> void:
-	var label = front.caption(value,Rect2(48,y,1184,40),points,tint)
+	var label = front.caption(value,Rect2(388,y,876,40),points,tint)
 	label.reparent(content,false)
 
 
 func title() -> void:
 	clear_content()
-	line("即时军令   ·   " + orders.TITLES[kind],48,32,front.GOLD)
-	line(orders.description(kind).replace("\n","  "),102,18,front.PAPER)
+	orders.busy = true
+	confirm.disabled = true
+	confirm.hide()
+	note.modulate.a = 0
+	content.modulate.a = 0
+	animation = create_tween().set_parallel()
+	animation.tween_property(content,"modulate:a",1.0,0.24)
+	line("选择换出的手牌" if picking else ("双方手牌" if kind == orders.REVEAL else "军令结算"),60,30,front.GOLD)
+	line("◆     ━━━━━━━━━━━━━━━━━━━━━━━     ◆",106,16,Color("#987647"))
+
+
+func finish_presentation() -> void:
+	animation.chain().tween_property(note,"modulate:a",1.0,0.16)
+	animation.parallel().tween_property(confirm,"modulate:a",1.0,0.16).from(0.0)
+	animation.parallel().tween_callback(confirm.show)
+	animation.chain().tween_callback(unlock)
+
+
+func unlock() -> void:
+	confirm.disabled = false
+	orders.busy = false
+
+
+func arrive(face: Panel,delay: float,highlight: bool) -> void:
+	var back := Node2D.new()
+	content.add_child(back)
+	back.draw.connect(front.motion.draw_back.bind(back))
+	back.position = face.position + face.size * face.scale * 0.5
+	var end := back.position
+	var scale_x := face.scale.x
+	back.scale = face.scale
+	back.hide()
+	face.pivot_offset = Vector2(44,55)
+	face.position = end-face.pivot_offset
+	face.hide()
+	animation.tween_callback(back.show).set_delay(delay)
+	animation.tween_property(back,"position",end,0.30).from(Vector2(364,345) if highlight else end+Vector2(0,20)).set_delay(delay).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	animation.tween_property(back,"modulate:a",1.0,0.12).from(0.0).set_delay(delay)
+	animation.tween_property(back,"scale:x",0.01,0.15).set_delay(delay+0.15)
+	animation.tween_callback(back.hide).set_delay(delay+0.30)
+	animation.tween_callback(face.show).set_delay(delay+0.30)
+	animation.tween_property(face,"scale:x",scale_x,0.2).from(0.01).set_delay(delay+0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	animation.tween_property(face,"modulate",Color.WHITE,0.32).from(Color(1.6,1.4,1.15)).set_delay(delay+0.30)
+	if highlight:
+		var badge = front.caption("新入手",Rect2(-6,111,100,22),13,front.GOLD)
+		badge.reparent(face,false)
 
 
 func hand_row(player,y: int,selectable := false) -> void:
@@ -86,12 +136,18 @@ func hand_row(player,y: int,selectable := false) -> void:
 	if total == 0:
 		line("暂无手牌",y+40,18,Color("#a0a8bc"))
 	for i in total:
-		var face: Panel = front.make_card_face(player.hand[i])
+		var fresh := i in arrivals
+		var face: Panel = front.make_card_face(player.hand[i],fresh)
 		face.reparent(content,false)
-		face.position = Vector2(585+(i-(total-1)*0.5)*128,y)
-		face.scale = Vector2.ONE*1.25
-		if player == front.red and not front.rules.is_spell(player.hand[i]):
-			face.get_child(0).side = 1
+		var gap := minf(128.0,824.0/total)
+		face.scale = Vector2.ONE*minf(1.25,(gap-10)/88.0)
+		face.position = Vector2(CENTER+(i-(total-1)*0.5)*gap-44*face.scale.x,y)
+		if fresh or kind == orders.REVEAL:
+			arrive(face,0.08*i+(0.22 if player == front.blue and kind == orders.REVEAL else 0.0),fresh)
+		else:
+			animation.tween_property(face,"modulate:a",1.0,0.23).from(0.0).set_delay(i*0.04)
+		if not front.rules.is_spell(player.hand[i]):
+			face.get_child(0).side = front.players.find(player)
 		if selectable:
 			selection_faces.append(face)
 			var mark = front.caption("换出",Rect2(0,110,88,24),16,front.GOLD)
@@ -108,40 +164,50 @@ func hand_row(player,y: int,selectable := false) -> void:
 			face.add_child(button)
 
 
-func start(id: int) -> void:
+func start(id: int, report := [], exchanged := 0) -> void:
 	if kind >= 0:
 		return
 	kind = id
 	show()
+	picking = id == orders.MULLIGAN and report.is_empty()
 	title()
-	confirm.disabled = false
-	confirm.text = "开始行动"
-	if id == orders.MULLIGAN:
-		picking = true
-		line("点击手牌标记换出，再次点击取消",178,21,orders.TINTS[0])
-		hand_row(front.blue,260,true)
+	confirm.text = "准备行动" if front.net else "开始行动"
+	if picking:
+		line("点击手牌标记换出，再次点击取消",178,21,front.PAPER)
+		hand_row(front.mine,260,true)
 		update_selection()
-		return
-	if id == orders.REVEAL:
+	elif id == orders.REVEAL:
 		line("红方手牌",138,18,orders.TINTS[1])
 		hand_row(front.red,180)
 		line("蓝方手牌",324,18,orders.TINTS[0])
 		hand_row(front.blue,365)
 		note.text = "确认后双方手牌重新隐藏"
 		confirm.text = "确认并开始行动"
-		return
-	if id == orders.TRADE:
+	elif front.net:
+		result(report[0],report[1],exchanged)
+	elif id == orders.TRADE:
 		trade()
 	else:
 		result(resolve(front.blue),resolve(front.red))
-	front.refresh_ui()
+	if not front.net:
+		front.refresh_ui()
+	finish_presentation()
 
 
-func result(blue_text: String,red_text: String) -> void:
+func result(blue_text: String,red_text: String,exchanged := 0) -> void:
+	var prior: Array = orders.prior_hand
+	var first := prior.size()
+	if kind == orders.REDRAW:
+		first = 0
+	elif kind == orders.MULLIGAN:
+		first -= exchanged
+	for i in front.mine.hand.size():
+		if i >= first or front.mine.hand[i] != prior[i]:
+			arrivals.append(i)
 	line("蓝方   ·   " + blue_text,172,21,orders.TINTS[0])
 	line("红方   ·   " + red_text,218,21,orders.TINTS[1])
-	line("你的手牌   %d / %d" % [front.blue.hand.size(),front.rules.hand_limit],292,17,front.PAPER)
-	hand_row(front.blue,342)
+	line("你的手牌   %d / %d" % [front.mine.hand.size(),front.rules.hand_limit],292,17,front.PAPER)
+	hand_row(front.mine,342)
 	note.text = "即时军令已结算   ·   不消耗战势或专属军令"
 
 
@@ -170,7 +236,7 @@ func resolve(player) -> String:
 		return "没有可取的牌"
 	if not excess.is_empty():
 		summary += "，溢出 %d 张进入弃牌堆" % excess.size()
-		if player == front.blue:
+		if player == front.blue and not front.net:
 			var names := PackedStringArray()
 			for card in excess:
 				names.append(front.card_name(card))
@@ -178,7 +244,7 @@ func resolve(player) -> String:
 	return summary
 
 
-func trade() -> void:
+func trade(display := true) -> void:
 	if not eligible(orders.TRADE):
 		result("未交换","未交换")
 		return
@@ -188,18 +254,19 @@ func trade() -> void:
 	var received: int = front.red.hand[b]
 	front.blue.hand[a] = received
 	front.red.hand[b] = given
-	result("获得 " + front.card_name(received),"获得 " + front.card_name(given))
+	if display:
+		result("获得 " + front.card_name(received),"获得 " + front.card_name(given))
 
 
 func toggle(index: int) -> void:
-	if not picking:
+	if not picking or orders.busy:
 		return
 	if index in chosen:
 		chosen.erase(index)
-	elif chosen.size() < front.blue.exchange_limit():
+	elif chosen.size() < front.mine.exchange_limit():
 		chosen.append(index)
 	else:
-		note.text = "可替换的牌不足，最多换 %d 张" % front.blue.exchange_limit()
+		note.text = "可替换的牌不足，最多换 %d 张" % front.mine.exchange_limit()
 		return
 	var face := selection_faces[index]
 	face.get_node("SwapMark").visible = index in chosen
@@ -209,7 +276,7 @@ func toggle(index: int) -> void:
 
 
 func update_selection() -> void:
-	note.text = "已选 %d 张   ·   最多可换 %d 张   ·   换出的牌在补牌后洗回牌库" % [chosen.size(),front.blue.exchange_limit()]
+	note.text = "已选 %d 张   ·   最多可换 %d 张   ·   换出的牌在补牌后洗回牌库" % [chosen.size(),front.mine.exchange_limit()]
 	confirm.text = "全部保留" if chosen.is_empty() else "换掉 %d 张" % chosen.size()
 
 
@@ -229,7 +296,10 @@ func red_selection() -> Array[int]:
 
 
 func advance() -> void:
-	if not visible or confirm.disabled:
+	if not visible or confirm.disabled or orders.busy:
+		return
+	if front.net:
+		front.net.submit("swap" if picking else "ok",chosen.duplicate() if picking else [])
 		return
 	if picking:
 		picking = false
@@ -238,7 +308,8 @@ func advance() -> void:
 		front.red.exchange(red)
 		front.refresh_ui()
 		title()
-		result("换牌 %d 张" % chosen.size(),"换牌 %d 张" % red.size())
+		result("换牌 %d 张" % chosen.size(),"换牌 %d 张" % red.size(),chosen.size())
+		finish_presentation()
 		confirm.text = "开始行动"
 		return
 	confirm.disabled = true

@@ -37,10 +37,10 @@ func choose_enemy_action() -> Dictionary:
 			var score := 24 + power * 2
 			if front.orders.active(1,front.Orders.SACRIFICE):
 				score -= 16 + (32 + origin.unit.stats.attack if origin.unit.hp <= 8 else 0)
-			consider({"origin":origin,"cell":castle},score,front.attack_price(true))
+			consider({"origin":origin,"cell":castle},score,front.attack_price(true,origin))
 		for target in enemies:
 			if front.can_strike(origin,target):
-				consider({"origin":origin,"cell":target}, strike_value(origin,target), front.attack_price())
+				consider({"origin":origin,"cell":target}, strike_value(origin,target), front.attack_price(false,origin))
 		for ally in allies:
 			if front.can_pray(origin,ally):
 				var gain := mini(front.healing(T.PRAYER_HEAL),ally.unit.stats.max_hp-ally.unit.hp)
@@ -56,9 +56,6 @@ func choose_enemy_action() -> Dictionary:
 			continue
 		seen[kind] = true
 		for cell in front.slots:
-			if front.effect_of(kind) == T.WOUND and not front.orders.active(1,front.Orders.BAN) and front.ready_unit(cell) and not cell.unit.sealed and cell.unit.boon == T.NONE:
-				var cost := front.attachment_or_command_cost(kind)
-				consider({"card":index,"cell":cell,"aid_attachment":true},command_value(T.WOUND,cell,cost),cost)
 			if front.card_target(kind,cell):
 				evaluate_card(index,kind,cell)
 	if front.can_draw(front.red):
@@ -95,8 +92,8 @@ func strike_value(origin,target) -> int:
 	if unit.boon == T.VOLLEY:
 		for other in front.splash_targets(target):
 			value += damage_value(other.unit,front.tactics.volley_damage)
-	for other in front.lightning_targets(origin,target,power):
-		value += damage_value(other.unit,T.LIGHTNING_SPLASH)
+	if unit.lightning_attack:
+		value += front.lightning_gain(unit)*2
 	return value
 
 
@@ -212,7 +209,9 @@ func command_value(effect: int,cell,cost: int) -> int:
 	var unit = cell.unit
 	match effect:
 		T.JUDGMENT:
-			return mini(unit.shield,unit.hp)*2 + (50 if unit.shield >= unit.hp else 0)
+			return damage_value(unit,unit.shield,true)
+		T.WOUND:
+			return 12 if unit.hp < unit.stats.max_hp else 6
 		T.CLEANSE:
 			return 30 if unit.frozen or unit.rooted else 14
 		T.SEAL:
@@ -221,6 +220,10 @@ func command_value(effect: int,cell,cost: int) -> int:
 			return mini(protection_value(cell),unit.shield_gain(front.shield_amount(T.GUARD_SHIELD))*3)
 	if cost > front.balance:
 		return 0
+	if effect == T.LIGHTNING:
+		if front.can_strike(cell,front.castles[0]) and front.strike_power(unit,front.castles[0])+T.LIGHTNING_BONUS >= front.castles[0].hp:
+			return 10000
+		return 24 if front._front_targeting.mobile(cell) or enemies.any(func(enemy): return front.can_strike(cell,enemy)) else 8
 	if effect == T.FIRE and front.can_strike(cell,front.castles[0]):
 		return 10000 if unit.stats.attack + front.tactics.fire_damage >= front.castles[0].hp else 55
 	var value := 0
@@ -232,14 +235,12 @@ func command_value(effect: int,cell,cost: int) -> int:
 		var base := strike_value(cell,target)
 		var gain := 0
 		match effect:
-			T.FIRE,T.LIGHTNING,T.GUST:
+			T.FIRE,T.GUST:
 				if effect == T.GUST and front.retreat_cell(target):
 					continue
 				var bonus := T.WALL_BONUS
 				if effect == T.FIRE:
 					bonus = front.tactics.fire_damage
-				elif effect == T.LIGHTNING:
-					bonus = T.LIGHTNING_BONUS
 				gain = damage_value(defender,power+bonus,unit.breaks_shield()) - damage_value(defender,power,unit.breaks_shield())
 			T.SUNDER:
 				if not unit.breaks_shield():
@@ -250,15 +251,14 @@ func command_value(effect: int,cell,cost: int) -> int:
 			T.PIN:
 				if not defender.rooted and defender.incoming(power) < defender.hp:
 					gain = 14 if defender.stats == front.Rules.CAVALRY else 8
-			T.WOUND:
-				if not defender.healing_blocked and defender.incoming(power) < defender.hp:
-					gain = 9
 			T.ICE:
 				if defender.frozen == 0 and defender.incoming(power) < defender.hp:
 					gain = 12
 			T.SUPPORT:
 				if front.can_counter(target,cell):
 					gain = damage_value(unit,defender.stats.attack) - damage_value(unit,maxi(0,defender.stats.attack-front.tactics.support_reduction))
+		if effect in T.ATTACK_COST_WAIVERS:
+			gain += 2 * front.attack_price(false,cell)
 		if gain > 0:
 			value = maxi(value,base+gain-6)
 	return value

@@ -1,0 +1,122 @@
+extends SceneTree
+
+var court
+var role := 0
+var played := false
+var last := -1
+var moved := false
+var drew := false
+
+func _initialize():
+	run.call_deferred()
+
+func run():
+	role = int(OS.get_cmdline_user_args()[0])
+	court = load("res://scenes/court.tscn").instantiate()
+	root.add_child(court)
+	court.show_page("online")
+	var link = court.link
+	link.address.text = OS.get_cmdline_user_args()[1] if OS.get_cmdline_user_args().size() > 1 and OS.get_cmdline_user_args()[1] != "leave" else "127.0.0.1"
+	link.connect_room(role)
+	Engine.time_scale = 5
+	while Time.get_ticks_msec() < 18000:
+		await process_frame
+		if "leave" in OS.get_cmdline_user_args():
+			if court.game and role and link.phase == "opening":
+				court.accept("leave")
+				assert(court.screen == "home" and not link.peer)
+				print("EXIT_OK")
+				quit()
+				return
+			if not role and not link.peer and court.screen == "online":
+				assert(not court.game and link.address.editable)
+				print("DISCONNECT_OK")
+				quit()
+				return
+		if not court.game or link.locked or last == link.revision:
+			continue
+		var g = court.game
+		var o = g.orders
+		if o.busy:
+			continue
+		last = link.revision
+		print(last," ",link.phase," ",g.side," ",g.balance," ",g.mine.hand," ",g.army(0).size(),"/",g.army(1).size())
+		Engine.time_scale = 5
+		match link.phase:
+			"opening":
+				if role:
+					g.swaps.append(0)
+				g.confirm()
+				g.confirm()
+			"play":
+				if g.round_number == 1 and not role and not played:
+					g.deploy(g.slots[4],0)
+					g.slots[4].unit.set_boon(g.Tactics.SUNDER)
+					g.slots[4].unit.add_shield(13)
+					g.deploy(g.slots[13],0)
+					g.slots[13].unit.set_boon(g.Tactics.BLESS)
+					g.slots[13].unit.add_shield(8)
+					g.deploy(g.slots[8],0)
+					g.slots[8].unit.set_boon(g.Tactics.LIGHTNING)
+					g.slots[8].unit.trigger_lightning(false,4)
+				if g.round_number >= 2:
+					assert(g.slots[8].unit.lightning_attack and not g.slots[8].unit.lightning_move and g.slots[8].unit.shield==4)
+					assert(g.slots[4].unit.boon == g.Tactics.SUNDER and g.slots[4].unit.shield == 13)
+					assert(g.slots[13].unit.boon == g.Tactics.BLESS and g.slots[13].unit.shield == 8)
+				if g.side != role:
+					assert(g.advance.disabled)
+					continue
+				assert(g.can_input() and not g.advance.disabled)
+				if g.round_number >= 3:
+					if not role:
+						g.deploy(g.slots[6],0,1)
+						g.castles[0].hp = 1
+						g.confirm()
+					else:
+						assert(g.can_strike(g.slots[6],g.castles[0]))
+						g.order(g.slots[6],g.castles[0])
+					continue
+				if g.round_number == 2 and not moved:
+					moved = true
+					var origin = g.slots[11 if role else 0]
+					var dest = g.slots[10 if role else 1]
+					if g.can_step(origin,dest):
+						g.order(origin,dest)
+						continue
+				if played and not drew:
+					drew = true
+					g.buy_card()
+					continue
+				if not played:
+					played = true
+					for i in g.mine.hand.size():
+						if not g.rules.is_spell(g.mine.hand[i]):
+							g.play_card(i,g.slots[0 if role == 0 else 11])
+							break
+					if last == link.revision and not link.locked:
+						g.buy_card()
+				else:
+					g.confirm()
+			"end":
+				assert(g.result.visible and g.result_title.text == "红方获胜")
+				assert(g.castles[0].hp == 0 and not g.can_input())
+				await create_timer(1.0 if role else 2.0).timeout
+				print("DUEL_OK")
+				quit()
+				return
+			"reveal":
+				if not role:
+					o.dealt[2] = o.MULLIGAN
+				o.confirm_phase()
+			"vote": o.vote(g.round_number == 2)
+			"exchange":
+				if not g.mine.hand.is_empty():
+					o.instant.toggle(0)
+				o.instant.advance()
+			"result":
+				if o.instant.visible:
+					o.instant.advance()
+				else:
+					o.confirm_phase()
+	print("DUEL_TIMEOUT ",link.phase," ",link.locked)
+	quit(1)

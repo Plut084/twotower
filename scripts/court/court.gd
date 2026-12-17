@@ -11,6 +11,7 @@ const SPEEDS := [0.6,0.8,1.2]
 const PREFS := "user://court.cfg"
 @onready var page = $Menus/Page
 var game
+var link = preload("res://scripts/court/duel.gd").new()
 var screen := ""
 var catalog_origin := "home"
 var speed := 1
@@ -30,6 +31,8 @@ var _court_pages := preload("res://scripts/court/court_pages.gd").new(self)
 
 
 func _ready() -> void:
+	link.name = "Duel"
+	add_child(link)
 	font.font_names = PackedStringArray(["Microsoft YaHei UI","Noto Sans CJK SC","sans-serif"])
 	title_font.font_names = PackedStringArray(["STZhongsong","SimSun","Noto Serif CJK SC","serif"])
 	title_font.font_weight = 900
@@ -49,6 +52,10 @@ func _ready() -> void:
 		if fullscreen:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	show_page("home")
+	var args := OS.get_cmdline_user_args()
+	if "--lan-host" in args or "--lan-join-local" in args:
+		show_page("online",false)
+		link.connect_room(0 if "--lan-host" in args else 1)
 
 
 func label(parent, value: String, rect: Rect2, px:=20, tint:=PAPER, align:=HORIZONTAL_ALIGNMENT_CENTER) -> Label:
@@ -98,9 +105,13 @@ func nav(value: String, rect: Rect2, to: String, primary:=false):
 func show_page(next: String, animate:=true) -> void:
 	if next == "cards" and screen not in ["cards","prepare"]:
 		catalog_origin = screen
+	if next == "home" and link.peer:
+		link.stop()
 	screen = next
-	get_tree().paused = game != null and next != "battle"
-	Engine.time_scale = SPEEDS[speed] if next == "battle" else 1.0
+	get_tree().paused = game != null and next != "battle" and not game.net
+	if game and game.net:
+		game.set_process_input(next == "battle")
+	Engine.time_scale = SPEEDS[speed] if next == "battle" and not game.net else 1.0
 	$Menus.visible = next != "battle"
 	$Menus/Valley.visible = game == null
 	$Menus/Shade.visible = next != "home"
@@ -113,6 +124,7 @@ func show_page(next: String, animate:=true) -> void:
 	page.modulate.a = 1
 	match next:
 		"home": _court_pages.home()
+		"online": link.lobby()
 		"pause": _court_pages.pause_menu()
 		"settings": _court_pages.settings()
 		"cards":
@@ -129,13 +141,16 @@ func show_page(next: String, animate:=true) -> void:
 		transition.tween_property(page,"modulate:a",1.0,0.16).from(0.0)
 
 
-func start(training := false) -> void:
+func start(training := false, online := false) -> void:
 	drop_game()
 	game = TRAINING.instantiate() if training else GAME.instantiate()
 	if training:
 		game.battle_requested.connect(start, CONNECT_DEFERRED)
 	else:
 		game.selected_deck = _card_catalog.counts.duplicate()
+	if online:
+		game.net = link
+		game.local_team = link.team
 	game.show_details = hints
 	game.menu_requested.connect(pause_game)
 	game.catalog_requested.connect(show_page.bind("cards"))
@@ -147,6 +162,8 @@ func start(training := false) -> void:
 
 func drop_game() -> void:
 	if game:
+		if game.net:
+			link.stop()
 		$Battle.remove_child(game)
 		game.queue_free()
 		game = null
@@ -163,7 +180,7 @@ func pause_game() -> void:
 	if game.grabbed >= 0:
 		game.clear_selection()
 		game.refresh_ui()
-	show_page("pause")
+	show_page("leave" if game.net else "pause")
 
 
 func back() -> void:
@@ -172,6 +189,7 @@ func back() -> void:
 		"cards": show_page(catalog_origin)
 		"battle": pause_game()
 		"pause": show_page("battle")
+		"leave": show_page("battle" if game.net else "pause")
 		"home": show_page("quit")
 		_: show_page("pause" if game else "home")
 
