@@ -34,7 +34,7 @@ func run():
 	var v = b.unit
 	check(game.attachment_or_command_cost(6)==2 and game.cost_of(6)==2,"冰冻术费用")
 	check(game.tactics.fire_damage==12 and game.tactics.volley_damage==7 and T.WALL_BONUS==8,"附着伤害")
-	for kind in [6,3,4,10]:
+	for kind in [6,3,4,10,1,2,12]:
 		var effect: int = game.effect_of(kind)
 		v.cleanse()
 		await attack()
@@ -67,17 +67,18 @@ func run():
 	u.set_boon(T.SUPPORT)
 	v.frozen = 1
 	await attack()
-	check(u.boon == T.SUPPORT,"没有反击时保留援射")
+	check(u.boon == T.NONE,"无反击仍消耗援射")
 	v.frozen = 0
+	u.set_boon(T.SUPPORT)
 	await attack()
-	check(u.boon == T.NONE and u.hp == u.stats.max_hp,"援射仅抵挡一次反击")
+	check(u.boon == T.NONE and u.hp == u.stats.max_hp-6,"援射不减免反击伤害")
 	u.set_boon(T.VOLLEY)
 	await attack()
 	check(u.boon == T.NONE,"无额外目标仍消耗齐射")
 	u.set_boon(T.VOLLEY)
 	game.deploy(game.slots[12],0)
 	await attack()
-	check(u.boon == T.NONE and game.slots[12].unit.hp == 32-game.tactics.volley_damage,"齐射命中后消耗")
+	check(u.boon == T.NONE and game.slots[12].unit.hp == 30-game.tactics.volley_damage,"齐射命中后消耗")
 	for effect in [T.ICE,T.PIN]:
 		u.set_boon(effect)
 		v.frozen = 2
@@ -125,12 +126,12 @@ func run():
 	c[13].unit.add_shield(4)
 	c[10].unit.add_shield(12)
 	await game.play_card(0,c[9])
-	check(c[13].unit.shield==0 and c[13].unit.hp==26,"雷鸣击破盾后扣除剩余伤害")
-	check(c[10].unit.shield==2 and c[10].unit.hp==32,"雷鸣击有盾伤害十点")
+	check(c[13].unit.shield==0 and c[13].unit.hp==24,"雷鸣击破盾后扣除剩余伤害")
+	check(c[10].unit.shield==2 and c[10].unit.hp==30,"雷鸣击有盾伤害十点")
 	for i in [9,12,14]:
-		check(c[i].unit.hp==32-(0 if i==14 else 8),"田字格伤害")
+		check(c[i].unit.hp==30-(0 if i==14 else 8),"田字格伤害")
 	await game.play_card(0,c[9])
-	check(c[9].unit.hp==14 and c[10].unit.hp==24 and c[12].unit.hp==24,"箭雨单行伤害")
+	check(c[9].unit.hp==12 and c[10].unit.hp==22 and c[12].unit.hp==22,"箭雨单行伤害")
 	await game.play_card(0,c[3])
 	u = c[3].unit
 	var before: int = game.balance
@@ -139,8 +140,8 @@ func run():
 	check(game.balance==before and u.shield==4 and not u.lightning_move and u.lightning_attack,"免费移动后保留攻击强化")
 	check(game.step_price(c[5])==game.step_cost and game.attack_price(false,c[5])==0,"强化分开计次")
 	await game.order(c[5],c[12])
-	check(game.balance==before and u.boon==T.NONE and c[12].unit.hp==10 and c[13].unit.hp==26,"雷霆攻击加六且不溅射")
-	check(u.hp==30 and u.shield==0,"先移动再攻击不重复获得护盾")
+	check(game.balance==before and u.boon==T.NONE and c[12].unit.hp==8 and c[13].unit.hp==24,"雷霆攻击加六且不溅射")
+	check(u.hp==28 and u.shield==0,"先移动再攻击不重复获得护盾")
 	game.deploy(c[17],0,0)
 	u = c[17].unit
 	u.set_boon(T.LIGHTNING)
@@ -149,5 +150,35 @@ func run():
 	check(game.balance==before and game.castles[1].hp==hp-14 and u.shield==4 and u.lightning_move and not u.lightning_attack,"先攻城保留移动强化")
 	await game.order(c[17],c[15])
 	check(game.balance==before and u.shield==4 and u.boon==T.NONE,"先攻击再移动不重复获得护盾")
+	for cell in c:
+		game.remove_unit(cell)
+	game.moved.clear()
+	game.spent_attack.clear()
+	game.deploy(c[3],0)
+	game.deploy(c[12],0)
+	game.blue.hand.assign([0,1,13])
+	before = game.balance
+	for kind in [0,1,2,12]:
+		check(game.attachment_or_command_cost(kind)==2,"士兵指令两费")
+	await game.play_card(0,c[3])
+	u = c[3].unit
+	check(game.balance==before-2 and u.shield==12,"坚守立即加盾")
+	check(c[5] in game.dash_cells(c[3]),"突进两格")
+	game.deploy(c[4],0)
+	check(c[5] not in game.dash_cells(c[3]),"突进不可穿人")
+	game.remove_unit(c[4])
+	game.moved[u]=true
+	await game.play_card(1,c[3],c[4])
+	check(game.balance==before-5 and c[4].unit==u and u.shield==16 and game.moved.has(u),"已移动后突进一格加盾")
+	check(not game.can_strike(c[4],c[12]),"剑士原射程")
+	await game.play_card(0,c[4])
+	check(game.can_strike(c[4],c[12]) and not game.can_counter(c[4],c[12]),"援射只增加主动攻击射程")
+	await game.order(c[4],c[12])
+	check(game.balance==before-7 and u.boon==T.NONE and game.spent_attack.has(u),"远距援射免战势并消耗次数")
+	game.deploy(c[0],1)
+	check(game._front_targeting.in_reach(c[0],1) and game._front_targeting.in_reach(c[0],2) and not game._front_targeting.in_reach(c[0],3),"弓手射程")
+	game.blue.hand.assign([13])
+	await game.play_card(0,c[0],c[2])
+	check(c[2].unit!=null and c[2].unit.shield==4 and not game.moved.has(c[2].unit),"突进两格保留移动次数")
 	print("Persistence failures: ",failures)
 	quit(failures)

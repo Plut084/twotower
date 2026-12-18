@@ -4,33 +4,35 @@ extends "res://scripts/presentation/pixel_art.gd"
 @export_range(0.2, 1.0, 0.05) var windup_seconds := 0.4
 var team := 0
 var animation: Tween
-var phase_change := false
+enum Style { ACTION, SOLO_HANDOVER, ONLINE_HANDOVER }
+var style := Style.ACTION
 var sweep := 0.0:
 	set(value):
 		sweep = value
 		queue_redraw()
 
 func handover(actor: int, seconds: float, refill := false) -> Tween:
-	return _animate(actor, "空手补 1 张" if refill else "", seconds, true)
+	return _animate(actor, "空手补 1 张" if refill else "", seconds, Style.ONLINE_HANDOVER)
 
 
-func present(actor: int, title: String, seconds: float) -> Tween:
-	return _animate(actor, title, seconds, false)
+func present(actor: int, title: String, seconds: float, solo_handover := false) -> Tween:
+	return _animate(actor, title, seconds, Style.SOLO_HANDOVER if solo_handover else Style.ACTION)
 
 
-func _animate(actor: int, title: String, seconds: float, change_phase: bool) -> Tween:
+func _animate(actor: int, title: String, seconds: float, banner_style: Style) -> Tween:
 	if animation:
 		animation.kill()
 	team = actor
-	phase_change = change_phase
+	style = banner_style
+	var centered := style == Style.ONLINE_HANDOVER
 	sweep = 0.0
-	$Title.visible = not phase_change or not title.is_empty()
-	$Title.position.y = -228 if phase_change else -22
+	$Title.visible = not centered or not title.is_empty()
+	$Title.position.y = -228 if centered else -22
 	$Title.text = title
 	$Title.modulate = TEAM_COLOR[team].lightened(0.55)
 	var direction := -1 if team == 0 else 1
-	var center := 662.0 if phase_change else 640.0
-	position = Vector2(center + direction * (112 if phase_change else 48), 341 if phase_change else 135)
+	var center := 662.0 if centered else 640.0
+	position = Vector2(center + direction * (112 if centered else 48), 341 if centered else 135)
 	modulate.a = 0
 	show()
 	queue_redraw()
@@ -38,22 +40,24 @@ func _animate(actor: int, title: String, seconds: float, change_phase: bool) -> 
 	animation.tween_property(self, "position:x", center, 0.2).set_ease(Tween.EASE_OUT)
 	animation.parallel().tween_property(self, "modulate:a", 1.0, 0.14)
 	scale = Vector2.ONE
-	if phase_change:
+	if centered:
 		animation.tween_interval(seconds - 0.38)
 	else:
 		animation.parallel().tween_property(self,"sweep",1.0,seconds - 0.18)
 		scale = Vector2(0.93,0.45)
 		animation.parallel().tween_property(self,"scale",Vector2.ONE,0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	animation.tween_property(self, "modulate:a", 0.0, 0.18)
-	animation.parallel().tween_property(self, "position:x", center - direction * (80 if phase_change else 18), 0.18)
+	animation.parallel().tween_property(self, "position:x", center - direction * (80 if centered else 18), 0.18)
 	animation.tween_callback(hide)
 	return animation
 
 func _draw() -> void:
 	var tint: Color = TEAM_COLOR[team]
-	if phase_change:
+	if style == Style.ONLINE_HANDOVER:
 		draw_handover()
 		return
+	if style == Style.SOLO_HANDOVER:
+		draw_wings(tint)
 	block(-280,-23,560,46,INK)
 	block(-274,-21,548,42,TEAM_DEEP[team].darkened(0.48))
 	for y in [-22,20]:
@@ -84,3 +88,19 @@ func draw_handover() -> void:
 		draw_string(font,Vector2(i*48-144,baseline),text[i],HORIZONTAL_ALIGNMENT_CENTER,48,38,color)
 	if $Title.visible:
 		block(-100,-225,200,38,INK)
+
+
+func draw_wings(tint: Color) -> void:
+	var extent := int(320 * smoothstep(0.0,0.26,sweep) * (1.0-smoothstep(0.76,1.0,sweep)))
+	for direction in [-1,1]:
+		var start := 280 if direction > 0 else -280-extent
+		block(start,-2,extent,4,INK)
+		block(start,-1,extent,2,tint)
+		for i in 3:
+			var offset := extent - 20*i
+			if offset <= 0:
+				continue
+			var x: int = direction * (280+offset)
+			diamond(x,0,10,10,INK)
+			diamond(x,0,7,7,tint if i else GOLD)
+			diamond(x,0,3,3,Color("#fff2ca"))

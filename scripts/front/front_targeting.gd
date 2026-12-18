@@ -6,22 +6,24 @@ const Spell = preload("res://scripts/cards/spell.gd")
 const O = preload("res://scripts/front/front_orders.gd")
 var front: Controller
 
-const RANGE := [Vector2i(1,1),Vector2i(2,3),Vector2i(1,1)]
+const RANGE := [Vector2i(1,1),Vector2i(1,2),Vector2i(1,1)]
 
 
 func _init(scene: Controller) -> void:
 	front = scene
 
 
-func reach(kind: int) -> Vector2i:
+func reach(kind: int, extended := false) -> Vector2i:
 	var limits: Vector2i = RANGE[kind] if kind < RANGE.size() else (Vector2i(1,3) if kind == front.rules.spells.size() + 5 else Vector2i.ONE)
+	if extended:
+		limits.y += 1
 	if front.orders and front.orders.active(front.side,O.FOG):
 		limits.y = maxi(limits.x,limits.y-1)
 	return limits
 
 
-func range_text(kind: int) -> String:
-	var limits := reach(kind)
+func range_text(kind: int, extended := false) -> String:
+	var limits := reach(kind,extended)
 	return str(limits.x) if limits.x == limits.y else "%d–%d" % [limits.x,limits.y]
 
 
@@ -42,13 +44,13 @@ func ready_unit(cell) -> bool:
 	return cell != null and cell.unit != null and cell.unit.team == front.side and cell.unit.frozen == 0 and not front.newly_deployed.has(cell.unit)
 
 
-func in_reach(origin, d: int) -> bool:
-	var limits := reach(origin.card_kind)
+func in_reach(origin, d: int, active_attack := true) -> bool:
+	var limits := reach(origin.card_kind,active_attack and origin.unit.boon == front.Tactics.SUPPORT)
 	return d >= limits.x and d <= limits.y
 
 
 func can_counter(defender, attacker) -> bool:
-	return defender.unit.frozen == 0 and defender.unit.team != attacker.unit.team and in_reach(defender, distance(defender, attacker))
+	return defender.unit.frozen == 0 and defender.unit.team != attacker.unit.team and in_reach(defender, distance(defender, attacker),false)
 
 
 func isolated_bonus(unit, cell) -> int:
@@ -103,8 +105,6 @@ func counter_power(origin, target) -> int:
 		power += 6
 	if front.orders.active(origin.unit.team,O.DESPERATE):
 		power += 5
-	if origin.unit.boon == front.Tactics.SUPPORT:
-		power -= front.tactics.support_reduction
 	return maxi(0,power)
 
 
@@ -128,7 +128,7 @@ func can_step(origin, cell) -> bool:
 func can_pray(origin,cell) -> bool:
 	if not ready_unit(origin) or origin.unit.stats != front.Rules.PRIEST or front.spent_attack.has(origin.unit):
 		return false
-	return cell != null and cell != origin and cell.unit != null and cell.unit.team == front.side and cell.unit.can_heal() and in_reach(origin,distance(origin,cell))
+	return cell != null and cell != origin and cell.unit != null and cell.unit.team == front.side and cell.unit.can_heal() and in_reach(origin,distance(origin,cell),false)
 
 
 func guarded(cell, team: int) -> bool:
@@ -159,8 +159,11 @@ func move_limit(origin) -> int:
 func step_path(origin,cell) -> Array:
 	if not mobile(origin) or not cell or cell.unit:
 		return []
-	var limit := move_limit(origin)
-	if distance(origin,cell) > limit:
+	return movement_path(origin,cell,move_limit(origin))
+
+
+func movement_path(origin,cell,limit: int) -> Array:
+	if not cell or cell.unit or distance(origin,cell) > limit:
 		return []
 	var paths := {origin:[]}
 	var queue := [origin]
@@ -207,7 +210,7 @@ func target_cost(kind: int, cell) -> int:
 func dash_cells(origin) -> Array:
 	if not ready_unit(origin) or origin.unit.rooted:
 		return []
-	return front.slots.filter(func(c): return not c.unit and distance(origin,c) == 1)
+	return front.slots.filter(func(c): return not movement_path(origin,c,2).is_empty())
 
 
 func card_target(kind:int, cell) -> bool:

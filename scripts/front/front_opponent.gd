@@ -109,12 +109,12 @@ func move_value(origin,dest,cost: int) -> int:
 	var siege: bool = targeting.in_reach(origin,front.coords(dest).x+1)
 	if siege and can_attack and front.strike_power(origin.unit,front.castles[0],dest) >= front.castles[0].hp:
 		return 10000
-	if targeting.in_reach(origin,front.coords(origin).x+1) and not siege:
-		value -= 30
+	if targeting.in_reach(origin,front.coords(origin).x+1):
+		value -= 30 if not siege else maxi(0,progress*14)
 	var opportunity := 0
 	for enemy in enemies:
 		var d := distance(dest,enemy)
-		var exposed: bool = enemy.unit.frozen == 0 and targeting.in_reach(enemy,d)
+		var exposed: bool = enemy.unit.frozen == 0 and targeting.in_reach(enemy,d,false)
 		if exposed:
 			value -= 9
 		elif front.can_counter(enemy,origin):
@@ -165,7 +165,7 @@ func evaluate_card(index: int,kind: int,cell) -> void:
 		for dest in front.landing_cells(kind,cell):
 			var gain := 0
 			for ally in allies:
-				if front.can_counter(cell,ally) and not front._front_targeting.in_reach(cell,distance(dest,ally)):
+				if front.can_counter(cell,ally) and not front._front_targeting.in_reach(cell,distance(dest,ally),false):
 					gain += 12
 				if front.ready_unit(ally) and not front.spent_attack.has(ally.unit) and front._front_targeting.in_reach(ally,distance(dest,ally)) and not front.can_strike(ally,cell):
 					gain += 18
@@ -220,6 +220,14 @@ func command_value(effect: int,cell,cost: int) -> int:
 			return mini(protection_value(cell),unit.shield_gain(front.shield_amount(T.GUARD_SHIELD))*3)
 	if cost > front.balance:
 		return 0
+	if effect == T.SUPPORT and front.ready_unit(cell) and not front.spent_attack.has(unit):
+		var extended := front._front_targeting.reach(cell.card_kind,true)
+		var castle_distance := front.coords(cell).x+1
+		if castle_distance == extended.y and not front.can_strike(cell,front.castles[0]):
+			return 10000 if front.strike_power(unit,front.castles[0]) >= front.castles[0].hp else 45
+		for enemy in enemies:
+			if distance(cell,enemy) == extended.y and not front.can_strike(cell,enemy):
+				return 12 + damage_value(enemy.unit,front.strike_power(unit,enemy),unit.breaks_shield())
 	if effect == T.LIGHTNING:
 		if front.can_strike(cell,front.castles[0]) and front.strike_power(unit,front.castles[0])+T.LIGHTNING_BONUS >= front.castles[0].hp:
 			return 10000
@@ -254,9 +262,6 @@ func command_value(effect: int,cell,cost: int) -> int:
 			T.ICE:
 				if defender.frozen == 0 and defender.incoming(power) < defender.hp:
 					gain = 12
-			T.SUPPORT:
-				if front.can_counter(target,cell):
-					gain = damage_value(unit,defender.stats.attack) - damage_value(unit,maxi(0,defender.stats.attack-front.tactics.support_reduction))
 		if effect in T.ATTACK_COST_WAIVERS:
 			gain += 2 * front.attack_price(false,cell)
 		if gain > 0:

@@ -487,6 +487,9 @@ func cue(kind:String,index:int,dest:int,title:String,flag:bool) -> void:
 		fx.source = fx.to_local(origin.unit.to_global(Vector2(0,-9)))
 		fx.target = fx.to_local(defender.to_global(Vector2(0,-9) if dest >= 0 else Vector2(0,196)))
 		fx.countering = flag
+		fx.weapon = origin.card_kind
+		if flag and dest >= 0:
+			defender.strike()
 		var tween = fx.create_tween()
 		tween.tween_method(fx.animate,0.0,1.0,0.42)
 		tween.tween_callback(fx.animate.bind(-1.0))

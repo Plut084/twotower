@@ -17,10 +17,12 @@
 [ext_resource type="Resource" uid="uid://c7a3u2821xebr" path="res://resources/BattleRules.tres" id="rules"]
 [ext_resource type="Script" uid="uid://bh6kvgfnhxjp0" path="res://scripts/presentation/spell_fx.gd" id="spell_fx"]
 
+[ext_resource type="Script" path="res://scripts/presentation/valley.gd" id="valley"]
+
 [sub_resource type="Resource" id="stats0"]
 script = ExtResource("5")
 attack = 8
-max_hp = 32
+max_hp = 30
 
 [sub_resource type="Resource" id="stats1"]
 script = ExtResource("5")
@@ -29,6 +31,7 @@ max_hp = 20
 
 [sub_resource type="Resource" id="stats2"]
 script = ExtResource("5")
+max_hp = 28
 
 [node name="Front" type="Node2D" unique_id=691091712]
 script = ExtResource("game")
@@ -42,6 +45,12 @@ script = ExtResource("player")
 
 [node name="RedPlayer" type="Node" parent="." unique_id=1810084237]
 script = ExtResource("player")
+
+[node name="Landscape" type="Node2D" parent="."]
+texture_filter = 1
+scale = Vector2(2, 2)
+script = ExtResource("valley")
+battlefield = true
 
 [node name="PixelField" type="Node2D" parent="." unique_id=1647929072]
 texture_filter = 1
@@ -114,7 +123,6 @@ position = Vector2(554, 0)
 script = ExtResource("3")
 team = 1
 max_hp = 40
-show_health = false
 
 [node name="RedFormation" type="Node2D" parent="PixelField" unique_id=741240363]
 position = Vector2(322, 130)

@@ -156,7 +156,7 @@ func inspect_piece(index: int, cell) -> void:
 		if unit.team == 1:
 			tint = Color("#ffac93")
 		detail_title.text = "%s  ·  %s%s" % [front.coordinate(cell),"蓝方" if unit.team == 0 else "红方",front.card_name(kind)]
-		detail_body.text = "攻击 %d    生命 %d / %d\n攻击距离 %s 格" % [data.attack,unit.hp,data.max_hp,front.range_text(kind)]
+		detail_body.text = "攻击 %d    生命 %d / %d\n攻击距离 %s 格" % [data.attack,unit.hp,data.max_hp,front._front_targeting.range_text(kind,unit.boon == front.Tactics.SUPPORT)]
 		if unit.shield > 0:
 			detail_body.text += "\n护盾 %d / %d · 保留至消耗" % [unit.shield,front.Tactics.SHIELD_CAP]
 		if unit.rooted:

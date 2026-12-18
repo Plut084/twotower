@@ -110,12 +110,19 @@ func refresh() -> void:
 
 func strike() -> void:
 	var body = $Skeleton2D/Torso/Body
+	var dir := 1 if team == 0 else -1
 	var action := create_tween()
-	action.tween_property(body, "swing", 1.0, 0.13)
-	action.tween_property(body, "swing", 0.0, 0.16)
-	var tween := create_tween()
-	tween.tween_property($Skeleton2D, "position:x", 4 if team == 0 else -4, 0.09)
-	tween.tween_property($Skeleton2D, "position:x", 0, 0.18)
+	if body.kind == 1:
+		action.tween_property(body,"swing",1.0,0.115)
+		action.tween_property(body,"swing",0.0,0.045)
+	else:
+		action.tween_property(body,"swing",-0.34,0.09)
+		action.tween_property(body,"swing",1.0,0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		action.tween_property(body,"swing",0.0,0.19).set_trans(Tween.TRANS_SINE)
+	var lunge := create_tween()
+	lunge.tween_property($Skeleton2D,"position:x",-2*dir,0.09)
+	lunge.tween_property($Skeleton2D,"position:x",(1 if body.kind==1 else 5)*dir,0.11)
+	lunge.tween_property($Skeleton2D,"position:x",0,0.19)
 
 func hit() -> void:
 	var recoil := create_tween()
@@ -153,9 +160,10 @@ func _draw() -> void:
 		for i in 6:
 			var ray := Vector2.RIGHT.rotated(i * PI / 3)
 			draw_line(Vector2(-14,-14), Vector2(-14,-14) + ray * 5, Color("#b9faff"), 1.5)
-	block(-9, -1, 18, 3, INK)
-	block(-4, -4, 3, 5, INK)
-	block(2, -4, 3, 5, INK)
+	if frozen > 0:
+		for x in [-10,-6,7,11]:
+			diamond(x,-4,3,6,Color("#438ddb"))
+			diamond(x,-5,2,5,Color("#b1fbff"))
 	block(-17, 2, 34, 4, INK)
 	if shield > 0:
 		block(-17,0,34,3,INK)

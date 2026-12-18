@@ -3,7 +3,7 @@
 [ext_resource type="Script" uid="uid://xcnrim8u8h3s" path="res://scripts/court/court.gd" id="1"]
 [ext_resource type="Script" uid="uid://s4gqorbstqpn" path="res://scripts/presentation/castle.gd" id="2"]
 [ext_resource type="Script" uid="uid://bcobkg8uj0tos" path="res://scripts/court/court_art.gd" id="3"]
-[ext_resource type="Texture2D" uid="uid://cphexigt71v63" path="res://assets/textures/valley.png" id="4"]
+[ext_resource type="Script" path="res://scripts/presentation/valley.gd" id="4"]
 
 [node name="Court" type="Node" unique_id=1570857266]
 process_mode = 3
@@ -18,9 +18,9 @@ layer = 12
 [node name="Valley" type="Node2D" parent="Menus" unique_id=1660800990]
 texture_filter = 1
 
-[node name="Sky" type="Sprite2D" parent="Menus/Valley" unique_id=334908324]
-texture = ExtResource("4")
-centered = false
+[node name="Sky" type="Node2D" parent="Menus/Valley" unique_id=334908324]
+scale = Vector2(2, 2)
+script = ExtResource("4")
 
 [node name="BlueKeep" type="Node2D" parent="Menus/Valley" unique_id=568755634]
 position = Vector2(198, -96)

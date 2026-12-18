@@ -29,7 +29,7 @@ func play_card(index:int, cell, landing_cell = null) -> void:
 		if landing_cell == null and front.side == 0:
 			front.dash_origin = cell
 			front.refresh_ui()
-			front.status.text = ("侧风  ·  选择上下相邻空格" if wind else "突进  ·  选择相邻空格") + "  ·  右键取消"
+			front.status.text = ("侧风  ·  选择上下相邻空格" if wind else "突进  ·  选择两格内可达的空格") + "  ·  右键取消"
 			return
 		if not landing_cell in front.landing_cells(kind,cell):
 			return
@@ -70,7 +70,11 @@ func play_card(index:int, cell, landing_cell = null) -> void:
 				front.get_node("PixelField/Effects").popup(point + Vector2(0,24),"伤害 %d" % loss,Tactics.COLORS[action])
 				await front.apply_damage({cell.unit:loss})
 		elif action == Tactics.DASH:
-			await move_piece(cell,landing_cell)
+			var current = cell
+			for dest in front._front_targeting.movement_path(cell,landing_cell,2):
+				await move_piece(current,dest)
+				current = dest
+			landing_cell.unit.add_shield(front.shield_amount(Tactics.DASH_SHIELD))
 			check_guard(landing_cell)
 		else:
 			if action == Tactics.CLEANSE:
@@ -176,7 +180,7 @@ func order(origin, target) -> void:
 		if front.net:
 			front.net.cue.rpc_id(front.net.guest,"strike",front.slots.find(origin),front.slots.find(target),"攻城" if siege else "攻击",counter)
 		unit.strike()
-		await front.get_node("PixelField/Effects").play(unit.to_global(Vector2(0,-9)),point,power,defender,unit if counter else null,damage.get(unit,0))
+		await front.get_node("PixelField/Effects").play(unit.to_global(Vector2(0,-9)),point,power,defender,unit if counter else null,damage.get(unit,0),origin.card_kind)
 		if not siege and defender.boon == Tactics.ICE_ARMOR:
 			defender.set_boon(Tactics.NONE)
 			unit.frozen = maxi(1,unit.frozen)
@@ -199,8 +203,7 @@ func order(origin, target) -> void:
 			front.get_node("PixelField/Effects").popup(point+Vector2(0,24),"定身",Tactics.COLORS[Tactics.PIN])
 		var thaw_target = defender if not siege and unit.boon == Tactics.FIRE else null
 		# 攻击触发类效果在出手时消耗，不检查是否破盾、溅射或击退成功。
-		var troop_attack: bool = not siege and unit.boon in [Tactics.PIN,Tactics.SUNDER]
-		if troop_attack or unit.boon in Tactics.ATTACK_COST_WAIVERS or (counter and unit.boon == Tactics.SUPPORT):
+		if unit.boon in Tactics.ATTACK_COST_WAIVERS:
 			unit.set_boon(Tactics.NONE)
 		await front.apply_damage(damage,false,thaw_target)
 		if sacrifice:
@@ -249,4 +252,7 @@ func move_piece(origin,target) -> void:
 	origin.card_kind = -1
 	origin.queue_redraw()
 	target.queue_redraw()
-	await front.create_tween().tween_property(unit,"position",Vector2(22,27),0.4).set_trans(Tween.TRANS_SINE).finished
+	var step := front.create_tween().set_parallel()
+	step.tween_property(unit,"position",Vector2(22,27),0.4).set_trans(Tween.TRANS_SINE)
+	step.tween_property(unit.get_node("Skeleton2D/Torso/Body"),"stride",1.0,0.4).from(0.0)
+	await step.finished

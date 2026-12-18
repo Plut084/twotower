@@ -15,7 +15,7 @@ func coordinate(cell) -> String:
 
 
 func unit_summary(cell) -> String:
-	var reach := front.range_text(cell.card_kind)
+	var reach := front._front_targeting.range_text(cell.card_kind,cell.unit.boon == front.Tactics.SUPPORT)
 	var movement := "已移动" if front.moved.has(cell.unit) else "可移动"
 	if cell.unit.rooted:
 		movement = "定身"
@@ -80,7 +80,9 @@ func update_aim(cell, castle_hover: bool) -> void:
 	var kind: int = front.mine.hand[front.selected]
 	front.cards[front.selected].get_node("Cost").text = str(front.target_cost(kind,front.dash_origin if front.dash_origin else front.aim))
 	if front.dash_origin:
-		front.status.text = "%s  ·  %s → %s" % [front.card_name(kind) if front.types[kind] is Controller.Spell else "突进",coordinate(front.dash_origin),coordinate(front.aim) if front.aim else "选择相邻空格"]
+		front.status.text = "%s  ·  %s → %s" % [front.card_name(kind) if front.types[kind] is Controller.Spell else "突进",coordinate(front.dash_origin),coordinate(front.aim) if front.aim else ("选择上下相邻空格" if front.types[kind] is Controller.Spell else "选择两格内可达空格")]
+		if not front.types[kind] is Controller.Spell:
+			front.status.text += " · 护盾 +%d" % front.dash_origin.unit.shield_gain(front.shield_amount(front.Tactics.DASH_SHIELD))
 		return
 	if not front.aim:
 		front.status.text = card_hint(kind)
@@ -89,7 +91,7 @@ func update_aim(cell, castle_hover: bool) -> void:
 		var action := front.effect_of(kind)
 		front.status.text = "%s  ·  %s  ·  %s" % [coordinate(front.aim),front.Tactics.TITLES[action],front.tactics.describe(action)]
 		if (action in front.Tactics.ATTACK_COST_WAIVERS or action == front.Tactics.LIGHTNING) and front.spent_attack.has(front.aim.unit):
-			front.status.text = "%s · %s · 本阶段攻击次数已用，附着不会恢复攻击次数" % [coordinate(front.aim),front.Tactics.TITLES[action]]
+			front.status.text = "%s · %s · 本阶段攻击次数已用，下次可攻击时生效" % [coordinate(front.aim),front.Tactics.TITLES[action]]
 		if action == front.Tactics.JUDGMENT:
 			var victim = front.aim.unit
 			front.status.text = "%s 圣裁 · 护盾 %d → 0 · 生命 %d → %d%s" % [coordinate(front.aim),victim.shield,victim.hp,maxi(0,victim.hp-victim.shield)," · 击破" if victim.hp <= victim.shield else ""]

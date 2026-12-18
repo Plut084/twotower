@@ -34,10 +34,18 @@ func _draw() -> void:
 		# 延续两侧石板的阴影，遮掉原地块上容易被误认成血条的亮槽。
 		if slab == preload("res://assets/textures/blue_tile.png") or slab == preload("res://assets/textures/red_tile.png"):
 			draw_texture_rect_region(slab, Rect2(13, 32, 18, 2), Rect2(5, 32, 8, 2), tint)
-	if unit == null and crest:
+	if unit != null:
+		block(3,4,38,26,Color("#090b2845"))
+		block(6,26,32,2,Color("#090b283a"))
+		block(9,25,26,4,Color("#090b286a"))
+	elif crest:
+		var accent: Color = TEAM_COLOR[team]
+		diamond(22,16,17,13,Color("#11152c28"))
+		diamond(22,16,15,11,Color(accent,0.09))
+		diamond(22,16,14,10,Color("#13132c55"))
 		draw_texture_rect(crest, Rect2(10, 7, 24, 18), false, Color(1, 1, 1, 0.95 if hovered else 0.72))
 	if available:
-		draw_rect(Rect2(2,2,40,31), Color("#72e6ff"), false, 1)
+		draw_rect(Rect2(2,2,40,31), TEAM_COLOR[team].lightened(0.42), false, 1)
 	if hovered:
 		var reach := 9.0 + sin(pulse) * 2
 		for corner in [Vector2(1,1), Vector2(43,1), Vector2(1,34), Vector2(43,34)]:

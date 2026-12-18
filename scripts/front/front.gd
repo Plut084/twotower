@@ -193,7 +193,7 @@ func confirm() -> void:
 		stage = Stage.PLAN
 		refresh_ui()
 		animate_draw(kept)
-		banner.handover(0, banner.handover_seconds)
+		banner.present(0, "第 %d 轮   ·   蓝方先行   ·   战势 %d" % [round_number, balance], 0.95, true)
 		status.text = "空格部署 · 士兵卡拖向友军下令 · 法术卡拖向友军附着"
 	elif stage == Stage.PLAN:
 		change_side(pass_value)
@@ -497,11 +497,17 @@ func change_side(points: int) -> void:
 	if refill:
 		player.draw_cards(1)
 	refresh_ui()
-	var seconds: float = banner.handover_seconds
+	var seconds: float = banner.handover_seconds if net else 1.05
 	if refill and side == 0:
 		seconds = maxf(seconds, motion.deal_delay + motion.duration + 0.06)
 		animate_draw(0)
-	await banner.handover(side, seconds, refill).finished
+	if net:
+		await banner.handover(side, seconds, refill).finished
+	else:
+		var title := "%s获得行动权   ·   战势 %d" % ["蓝方" if side == 0 else "红方", balance]
+		if refill:
+			title += "   ·   空手补 1 张"
+		await banner.present(side, title, seconds, true).finished
 	if side == 0:
 		await begin_orders()
 	handing_over = false

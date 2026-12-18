@@ -36,7 +36,7 @@ func _ready() -> void:
 	font.font_names = PackedStringArray(["Microsoft YaHei UI","Noto Sans CJK SC","sans-serif"])
 	title_font.font_names = PackedStringArray(["STZhongsong","SimSun","Noto Serif CJK SC","serif"])
 	title_font.font_weight = 900
-	$Menus/Valley/Sky.scale = Vector2(1280,720) / $Menus/Valley/Sky.texture.get_size()
+
 	var model = GAME.instantiate()
 	rules = model.rules
 	tactics = model.tactics
