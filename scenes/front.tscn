@@ -16,13 +16,11 @@
 [ext_resource type="Texture2D" uid="uid://btcbs22fttxtb" path="res://assets/textures/red_tile.png" id="red_tile"]
 [ext_resource type="Resource" uid="uid://c7a3u2821xebr" path="res://resources/BattleRules.tres" id="rules"]
 [ext_resource type="Script" uid="uid://bh6kvgfnhxjp0" path="res://scripts/presentation/spell_fx.gd" id="spell_fx"]
-
-[ext_resource type="Script" path="res://scripts/presentation/valley.gd" id="valley"]
+[ext_resource type="Script" uid="uid://dvssat3x27ws0" path="res://scripts/presentation/valley.gd" id="valley"]
 
 [sub_resource type="Resource" id="stats0"]
 script = ExtResource("5")
 attack = 8
-max_hp = 30
 
 [sub_resource type="Resource" id="stats1"]
 script = ExtResource("5")
@@ -46,7 +44,7 @@ script = ExtResource("player")
 [node name="RedPlayer" type="Node" parent="." unique_id=1810084237]
 script = ExtResource("player")
 
-[node name="Landscape" type="Node2D" parent="."]
+[node name="Landscape" type="Node2D" parent="." unique_id=453222564]
 texture_filter = 1
 scale = Vector2(2, 2)
 script = ExtResource("valley")
@@ -201,7 +199,7 @@ z_index = 2
 [node name="HUD" type="CanvasLayer" parent="." unique_id=1320107023]
 
 [node name="Momentum" type="Node2D" parent="HUD" unique_id=2135455809]
-position = Vector2(640, 66)
+position = Vector2(640, 62)
 script = ExtResource("gauge")
 
 [node name="CardMotion" type="Node2D" parent="HUD" unique_id=889935133]

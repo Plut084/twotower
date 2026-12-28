@@ -15,6 +15,7 @@ var phase := ""
 var answers := {}
 var notice: Label
 var address: LineEdit
+var room_buttons: Array[Button] = []
 var deadline := 0
 var report := ["",""]
 var votes := ""
@@ -26,21 +27,56 @@ func _ready() -> void:
 	multiplayer.server_disconnected.connect(failed)
 
 func lobby() -> void:
-	court.frame(Rect2(300,105,680,510))
-	court.label(court.page,"局 域 网 对 战",Rect2(320,139,640,54),32,court.GOLD)
-	court.label(court.page,"房主执蓝先行   ·   加入者执红   ·   使用各自已保存的卡组",Rect2(320,207,640,36),18)
+	const Icon = preload("res://scripts/court/menu_icon.gd")
+	court.frame(Rect2(204,92,872,536))
+	Icon.add_to(court.page,Icon.FLAGS,Vector2(276,156),3)
+	court.label(court.page,"局域网对战",Rect2(316,130,360,54),30,court.GOLD,HORIZONTAL_ALIGNMENT_LEFT)
+	court.button("返回   Esc",Rect2(854,134,164,50),court.back,false,17)
+	court._court_pages.divider(258,202,764)
+	room_buttons.clear()
+	for i in 2:
+		var x := 258+404*i
+		var tint: Color = court.BLUE if i==0 else court.RED
+		var role := "蓝方  ·  房主先行" if i==0 else "红方  ·  加入对战"
+		court.label(court.page,role,Rect2(x,226,360,42),22,tint)
+		var caption := "创建房间" if i==0 else "加入房间"
+		var button = court.button(caption,Rect2(x+28,375,304,56),connect_room.bind(i))
+		button.accent = tint
+		button.get_child(0).add_theme_font_override("font",court.bold)
+		room_buttons.append(button)
+	court.label(court.page,"创建后，把本机地址告诉对方。\n双方使用各自保存的卡组。",Rect2(258,277,360,78),17,court.MUTED)
+	court.label(court.page,"房主 IPv4 地址",Rect2(690,267,304,32),16,court.MUTED,HORIZONTAL_ALIGNMENT_LEFT)
 	address = LineEdit.new()
-	address.placeholder_text = "本机双开留空，异机输入房主 IPv4"
-	address.position = Vector2(413,273)
-	address.size = Vector2(454,48)
+	address.placeholder_text = "同一台电脑双开可留空"
+	address.accessibility_name = "房主 IPv4 地址"
+	address.position = Vector2(690,304)
+	address.size = Vector2(304,46)
 	address.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	address.add_theme_font_override("font",court.font)
-	address.add_theme_font_size_override("font_size",20)
+	address.add_theme_font_size_override("font_size",18)
+	address.add_theme_color_override("font_color",court.PAPER)
+	address.add_theme_color_override("font_placeholder_color",court.MUTED)
+	for state in ["normal","focus","read_only"]:
+		var input_style := StyleBoxFlat.new()
+		input_style.bg_color = Color("#0a0f22")
+		input_style.border_color = court.GOLD if state=="focus" else Color("#4f5977")
+		input_style.set_border_width_all(2)
+		address.add_theme_stylebox_override(state,input_style)
+	address.text_submitted.connect(func(_ip: String): connect_room(1))
 	court.page.add_child(address)
-	court.button("创建房间 · 蓝方",Rect2(413,347,217,55),connect_room.bind(0),true)
-	court.button("加入房间 · 红方",Rect2(650,347,217,55),connect_room.bind(1))
-	notice = court.label(court.page,"本机双开时，先创建房间，再在另一个窗口直接加入\n局域网直连   ·   UDP %d" % PORT,Rect2(320,416,640,70),17,court.BLUE)
-	court.nav("返回主菜单",Rect2(536,512,208,50),"home")
+	court._court_pages.divider(258,466,764)
+	notice = court.label(court.page,"请先创建房间，再从另一台设备或另一个窗口加入。",Rect2(258,480,764,66),17,court.BLUE)
+	notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	court.label(court.page,"局域网直连    ·    UDP %d" % PORT,Rect2(258,550,764,32),16,court.MUTED)
+
+
+func _set_connecting(active: bool) -> void:
+	address.editable = not active
+	for i in room_buttons.size():
+		var button := room_buttons[i]
+		button.disabled = active
+		button.get_child(0).text = ["等待对手加入…","连接中…"][i] if active and i==team else ["创建房间","加入房间"][i]
+		button.modulate.a = 0.55 if active and i!=team else 1.0
 
 func connect_room(role:int) -> void:
 	if peer:
@@ -51,17 +87,22 @@ func connect_room(role:int) -> void:
 		ip = "127.0.0.1"
 		address.text = ip
 	if role and (not ip.is_valid_ip_address() or ":" in ip):
+		notice.add_theme_color_override("font_color",court.RED)
 		notice.text = "请输入正确的房主 IPv4 地址"
+		address.grab_focus()
+		address.select_all()
 		return
 	team = role
 	peer = ENetMultiplayerPeer.new()
 	var error := peer.create_server(PORT,1) if role == 0 else peer.create_client(ip,PORT)
 	if error != OK:
 		peer = null
+		notice.add_theme_color_override("font_color",court.RED)
 		notice.text = "创建失败，UDP %d 可能已被占用。已有房间请直接加入。" % PORT if not role else "连接初始化失败，请检查地址"
 		return
 	multiplayer.multiplayer_peer = peer
-	address.editable = false
+	_set_connecting(true)
+	notice.add_theme_color_override("font_color",court.BLUE)
 	if role:
 		notice.text = "正在连接本机房间…" if ip == "127.0.0.1" else "正在连接房主 %s…" % ip
 		deadline = Time.get_ticks_msec()+10000
@@ -70,7 +111,7 @@ func connect_room(role:int) -> void:
 		for local in IP.get_local_addresses():
 			if "." in local and ":" not in local and not local.begins_with("127.") and not local.begins_with("169.254."):
 				ips.append(local)
-		notice.text = "本机双开：另一个窗口留空加入   ·   UDP %d\n异机加入地址  %s" % [PORT,"  /  ".join(ips.slice(0,3)) if not ips.is_empty() else "未检测到局域网地址"]
+		notice.text = "本机双开时，另一个窗口可留空加入。\n局域网地址    %s" % ["  /  ".join(ips.slice(0,3)) if not ips.is_empty() else "未检测到局域网地址"]
 
 func _process(_delta:float) -> void:
 	if deadline and Time.get_ticks_msec() > deadline:
@@ -103,7 +144,8 @@ func failed() -> void:
 			return
 		court.drop_game()
 		court.show_page("online")
-	address.editable = true
+	_set_connecting(false)
+	notice.add_theme_color_override("font_color",court.RED)
 	if was_playing:
 		notice.text = "对方已离开或连接中断，可重新创建或加入房间"
 	elif address.text == "127.0.0.1":
@@ -145,6 +187,8 @@ func start_guest() -> void:
 func submit(action:String,args:Array) -> void:
 	if locked or not peer:
 		return
+	if action == "card":
+		game._actions.remember_card(args[0])
 	locked = true
 	game.clear_selection()
 	game._front_hud.refresh_ui()
@@ -306,7 +350,7 @@ func publish(next:String) -> void:
 			for key in FIELDS:
 				data[key] = u.get(key)
 			data.moved = game.moved.has(u)
-			data.spent = game.spent_attack.has(u)
+			data.spent = game.spent_attack.get(u)
 			data.new = game.newly_deployed.get(u)
 		board.append(data)
 	var visible_orders := [-1,-1,-1]
@@ -368,7 +412,7 @@ func snapshot(state:Dictionary) -> void:
 		if cell.unit and (data.is_empty() or data.kind == cell.card_kind):
 			var delta:int = (0 if data.is_empty() else data.hp) - cell.unit.hp
 			if delta:
-				game.get_node("PixelField/Effects").popup(cell.unit.global_position,"%+d" % delta,game.GOLD if delta < 0 else Color("#9effb9"))
+				game.get_node("PixelField/Effects").popup(cell.unit.global_position,"%+d" % delta,game.GOLD if delta < 0 else Color("#9effb9"),"damage" if delta < 0 else "heal")
 		if data.is_empty():
 			game.remove_unit(cell)
 			continue
@@ -380,8 +424,8 @@ func snapshot(state:Dictionary) -> void:
 		u.refresh()
 		if data.moved:
 			game.moved[u] = true
-		if data.spent:
-			game.spent_attack[u] = true
+		if data.spent != null:
+			game.spent_attack[u] = data.spent
 		if data.new != null:
 			game.newly_deployed[u] = data.new
 	var o = game.orders
@@ -442,7 +486,7 @@ func show_phase() -> void:
 
 # Only presentation is predicted. The next snapshot owns all rule changes.
 @rpc("authority","reliable")
-func cue(kind:String,index:int,dest:int,title:String,flag:bool) -> void:
+func cue(kind:String,index:int,dest:int,title:String,flag:bool,landing := -1) -> void:
 	if not game or phase != "busy":
 		return
 	var actor := "蓝方" if game.side == 0 else "红方"
@@ -451,45 +495,35 @@ func cue(kind:String,index:int,dest:int,title:String,flag:bool) -> void:
 		return
 	var origin = game.slots[index]
 	if kind == "card":
-		game.banner.present(game.side,title,game.banner.windup_seconds + (game.magic.cast_seconds if flag else 0.54))
-		game.marked_cell = origin
 		var spell = game.types[dest]
-		if flag and spell.uses_square():
-			game.marked_aid = spell
 		var token := revision
-		var windup = game.create_tween()
-		windup.tween_method(func(t:float):
-			game.mark_progress = t
-			game.overlay.queue_redraw()
-		,0.0,1.0,game.banner.windup_seconds)
-		await windup.finished
+		await game._actions.present_card(dest,origin,title,flag).finished
 		if not game or revision != token:
 			return
-		game.marked_cell = null
-		game.marked_aid = null
-		game.overlay.queue_redraw()
+		game._actions.clear_card_marker()
 		if flag:
-			game.magic.play(spell,game.affected_slots(spell,origin))
+			game.magic.play(spell,game.affected_slots(spell,origin),game.side,game.slots[landing] if landing >= 0 else null)
+		elif origin.unit:
+			var action: int = game.effect_of(dest)
+			if game.rules.is_spell(dest):
+				origin.unit.motion.imbue(game.Tactics.COLORS[action])
+			game.get_node("PixelField/Effects").popup_action(origin.to_global(Vector2(22,17)),action)
 		return
 	var target = game.slots[dest] if dest >= 0 else game.castles[1-game.side]
 	if not origin.unit:
 		return
 	if kind == "move":
-		game._actions.move_piece(origin,target)
+		game._actions.move_piece(origin,target,flag)
 		return
-	origin.unit.strike()
 	if kind == "pray":
-		game.magic.play(preload("res://resources/spells/holy_light.tres"),[target])
+		game.magic.play(preload("res://resources/spells/holy_light.tres"),[target],game.side,null,origin.unit)
 		return
 	var defender = target.unit if dest >= 0 else target
 	if defender:
 		var fx = game.get_node("PixelField/Effects")
-		fx.source = fx.to_local(origin.unit.to_global(Vector2(0,-9)))
-		fx.target = fx.to_local(defender.to_global(Vector2(0,-9) if dest >= 0 else Vector2(0,196)))
-		fx.countering = flag
-		fx.weapon = origin.card_kind
-		if flag and dest >= 0:
-			defender.strike()
-		var tween = fx.create_tween()
-		tween.tween_method(fx.animate,0.0,1.0,0.42)
-		tween.tween_callback(fx.animate.bind(-1.0))
+		var power: int = game.strike_power(origin.unit,target)
+		var back: int = game.counter_power(origin,target) if flag else 0
+		# 动作开始的快照仍带有护盾。先同步破盾表现，扣血仍由房主快照确认。
+		if dest >= 0:
+			game._actions.break_shields_before_strike(origin.unit,defender)
+		fx.play(origin.unit,defender,power,flag,back,origin.unit.boon,true)

@@ -70,9 +70,30 @@ func run():
 				if g.round_number >= 3:
 					if not role:
 						g.deploy(g.slots[6],0,1)
+						g.deploy(g.slots[5],0,0)
+						g.slots[5].unit.set_boon(g.Tactics.BLESS)
+						g.slots[5].unit.add_shield(12)
+						g.deploy(g.slots[12],12,1)
+						g.deploy(g.slots[15],14,1)
 						g.castles[0].hp = 1
 						g.confirm()
 					else:
+						var attacker = g.slots[12]
+						var priest = g.slots[15]
+						if not g.spent_attack.has(attacker.unit):
+							assert(g.can_step(attacker,g.slots[9]))
+							g.order(attacker,g.slots[5])
+							continue
+						assert(not g.can_step(attacker,g.slots[9]) and not g.card_target(13,attacker))
+						if not g.spent_attack.has(priest.unit):
+							var fx = g.get_node("PixelField/Effects")
+							var defender = g.slots[5].unit
+							assert(fx.weapon == attacker.card_kind and not fx.blocked, "客端斧兵破盾应播放命中动画")
+							assert(not defender.shielded() and defender.hp < defender.stats.max_hp, "破盾后应同步实际扣血")
+							assert(g.balance == g.pass_value and g.can_pray(priest,attacker))
+							g.order(priest,attacker)
+							continue
+						assert(g.balance == g.pass_value-g.Tactics.PRAYER_COST and g.can_step(priest,g.slots[16]))
 						assert(g.can_strike(g.slots[6],g.castles[0]))
 						g.order(g.slots[6],g.castles[0])
 					continue
@@ -100,6 +121,11 @@ func run():
 			"end":
 				assert(g.result.visible and g.result_title.text == "红方获胜")
 				assert(g.castles[0].hp == 0 and not g.can_input())
+				var ending = g._front_hud.ending
+				assert(ending.shot == (ending.Shot.VICTORY if role == 1 else ending.Shot.DEFEAT))
+				assert(ending.scene.guard.side == role and ending.scene.standard.team == role)
+				assert(ending.scene.standard.fallen == (role == 0))
+				assert(not g.result.find_child("PlayAgain",true,false).visible)
 				await create_timer(1.0 if role else 2.0).timeout
 				print("DUEL_OK")
 				quit()

@@ -15,7 +15,10 @@ func hand_hitbox(i: int) -> Rect2:
 
 
 func _process(_delta: float) -> void:
-	var point := front.get_viewport().get_mouse_position()
+	update_pointer(front.get_viewport().get_mouse_position())
+
+
+func update_pointer(point: Vector2) -> void:
 	var cell = front.slot_at(point) if front.stage == front.Stage.PLAN else null
 	front.update_aim(cell, on_castle(point))
 	if front.highlighted != cell:
@@ -38,16 +41,9 @@ func _process(_delta: float) -> void:
 			over_card = i
 		front.cards[i].position = p
 	front.inspect_piece(over_card,cell)
-	if front.details.visible:
-		var bounds := front.get_viewport_rect().size
-		var panel_size := front.details.size
-		var pos := point + Vector2(16,16)
-		if pos.x + panel_size.x > bounds.x:
-			pos.x = point.x - panel_size.x - 16
-		if pos.y + panel_size.y > bounds.y:
-			pos.y = point.y - panel_size.y - 16
-		front.details.position = pos.clamp(Vector2.ZERO, (bounds - panel_size).max(Vector2.ZERO))
 	front.update_forecast(point, over_card, cell)
+	if front.details.visible:
+		front._front_hud.follow_pointer(point)
 	var spell := front.selected_spell()
 	var area := []
 	if spell and not front.aiming_aid() and front.valid_destination(cell):

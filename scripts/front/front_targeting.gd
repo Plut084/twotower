@@ -142,7 +142,7 @@ func mobile(origin) -> bool:
 	if not origin or not origin.unit or origin.unit.team != front.side:
 		return false
 	var unit = origin.unit
-	return unit.frozen == 0 and not unit.rooted and not front.moved.has(unit) and front.newly_deployed.get(unit,true)
+	return unit.frozen == 0 and not unit.rooted and not front.has_attacked(unit) and not front.moved.has(unit) and front.newly_deployed.get(unit,true)
 
 
 func move_limit(origin) -> int:
@@ -208,7 +208,7 @@ func target_cost(kind: int, cell) -> int:
 
 
 func dash_cells(origin) -> Array:
-	if not ready_unit(origin) or origin.unit.rooted:
+	if not ready_unit(origin) or origin.unit.rooted or front.has_attacked(origin.unit):
 		return []
 	return front.slots.filter(func(c): return not movement_path(origin,c,2).is_empty())
 

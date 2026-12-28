@@ -27,7 +27,6 @@ func setup(battle, phase) -> void:
 	note.reparent(self,false)
 	confirm = front.make_button("",Rect2(714,590,224,54))
 	confirm.reparent(self,false)
-	confirm.add_theme_stylebox_override("normal",front.button_style(Color("#64462c"),front.GOLD))
 	confirm.pressed.connect(advance)
 	clear()
 
@@ -91,7 +90,6 @@ func title() -> void:
 	animation = create_tween().set_parallel()
 	animation.tween_property(content,"modulate:a",1.0,0.24)
 	line("选择换出的手牌" if picking else ("双方手牌" if kind == orders.REVEAL else "军令结算"),60,30,front.GOLD)
-	line("◆     ━━━━━━━━━━━━━━━━━━━━━━━     ◆",106,16,Color("#987647"))
 
 
 func finish_presentation() -> void:

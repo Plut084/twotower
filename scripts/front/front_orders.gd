@@ -23,7 +23,7 @@ const TITLES := [
 	"浓雾弥漫","暴雨倾盆","魔法禁区","圣光普照","护甲崩坏","战意高昂","城防加固","孤军奋战",
 	"重整旗鼓","紧急补给","粮草充足","弃旧迎新","战场回收","情报公开","资源互换","精兵征召"
 ]
-const ACTIONS := ["主动抽牌","部署士兵","直接施法","下令或附着","普通移动","攻击士兵","攻城","反击","治疗"]
+const ACTIONS := ["主动抽牌","部署士兵","直接施法","指令或附着","普通移动","主动攻击敌兵","攻城","反击","治疗"]
 # 键表示触发行动，值为战势增减。战场军令不计次。
 const MODIFIERS := [
 	{SUPPLY:-1},{RECRUIT:-1},{CAST:-1},{COMMAND:-1},
@@ -32,24 +32,47 @@ const MODIFIERS := [
 	{ATTACK:0,SIEGE:0},{RECRUIT:1},{ATTACK:0,SIEGE:0},{RECRUIT:0},
 	{CAST:-1,RECRUIT:1},{MOVE:1},{RECRUIT:-1},{SIEGE:0}
 ]
-const DETAILS := [
-	"主动攻击敌兵少耗 1 战势","主动攻击敌兵伤害 +5","新部署士兵获得 6 护盾","反击伤害 +6",
-	"治疗量 +5，群疗只加给\n缺失生命最多的一人","攻城伤害 +8","部署后抽 1 张牌","普通移动距离 +1",
-	"主动攻击伤害 +8\n此次受到的反击伤害 +5","部署多耗 1 战势\n新兵获得 10 护盾","距离 ≥2 格的主动攻击\n伤害 −6","新兵可立即普通移动\n仍不能攻击或祈愈",
-	"直接施法 −1 战势\n或部署 +1 战势","有护盾的士兵普通移动\n多耗 1 战势，获得 5 护盾","部署少耗 1 战势\n新兵初始生命 −8","攻城伤害 +12\n随后攻击者失去 8 生命",
-	"最大射程 −1，最低为 1\n含反击和祈愈","普通移动最多 1 格","禁止法术附着\n仍可直接施法和下令","所有治疗量 +3",
-	"获得的护盾值减半\n向下取整","主动攻击伤害 +3","城堡受伤 −5，最低为 0","无相邻友军时\n攻击和反击伤害 +4",
-	"双方可任选手牌换牌\n也可全部保留","双方各抽 2 张牌\n超出上限直接弃置","双方各自将手牌\n补至手牌上限","双方弃掉全部手牌\n再抽取等量的牌",
-	"双方从弃牌堆随机取回\n至多 2 张，溢出弃置","双方展示全部手牌\n确认后重新隐藏","双方随机交换\n各自的 1 张手牌","双方从牌库随机抽取\n1 张士兵牌，溢出弃置"
-]
+const DETAILS := {
+	RESERVE: "主动攻击敌兵 [cost]消耗 −1\n当前已为 0，不返还战势",
+	ASSAULT: "主动攻击敌兵时\n[damage]伤害 +5",
+	PREPARE: "部署士兵时\n新兵 [shield]护盾 +6",
+	RIPOSTE: "反击 [damage]伤害 +6",
+	AID: "[heal]治疗量 +5\n群疗只加给失血最多者",
+	BREACH: "攻城 [damage]伤害 +8",
+	REGROUP: "部署士兵后抽 [cards]1 张牌",
+	HASTE: "普通移动 [move]距离 +1 格",
+	DESPERATE: "主动攻击 [damage]伤害 +8\n所受反击 [damage]伤害 +5",
+	FORTIFY: "部署 [cost]战势消耗 +1\n新兵 [shield]护盾 +10",
+	SHORTAGE: "主动攻击距离至少 2 格时\n[damage]伤害 −6",
+	DRUM: "新兵可立即普通移动\n不能攻击或祈愈",
+	HEAVY: "有护盾值的士兵普通移动时\n[cost]战势消耗 +1  [shield]护盾 +5",
+	CONSCRIPT: "部署 [cost]战势消耗 −1\n新兵 [hp]生命 −8",
+	SACRIFICE: "攻城 [damage]伤害 +12\n随后自身 [hp]生命 −8",
+	FOG: "攻击、反击和祈愈\n最大[range]射程 −1，最低 1 格",
+	RAIN: "普通移动最多 [move]1 格\n优先于移动距离加成",
+	BAN: "[seal]禁止新法术附着\n仍可直接施法和下令",
+	SUN: "所有 [heal]治疗量 +3",
+	DECAY: "新获得的 [shield]护盾减半\n向下取整",
+	MORALE: "主动攻击 [damage]伤害 +3",
+	WALL: "城堡所受 [damage]伤害 −5\n最低为 0",
+	ALONE: "上下左右无友军时\n攻击和反击 [damage]伤害 +4",
+	MULLIGAN: "双方可换牌或全部保留\n补牌后将换出的牌洗回牌库",
+	RESUPPLY: "双方各抽 [cards]2 张牌\n超出手牌上限的牌弃置",
+	STOCKPILE: "双方各自抽牌\n补至手牌上限",
+	REDRAW: "双方弃掉全部手牌\n再各自抽取等量的牌",
+	RECOVER: "双方随机取回至多 [cards]2 张弃牌\n超出手牌上限的牌弃置",
+	REVEAL: "双方展示全部手牌\n确认后隐藏",
+	TRADE: "双方各随机选 [cards]1 张手牌\n与对方交换",
+	ENLIST: "双方从各自牌库随机抽取\n[cards]1 张士兵牌，满手则弃置"
+}
 
 static func description(id: int) -> String:
-	if id >= RESERVE:
-		return DETAILS[id-RESERVE]
+	if DETAILS.has(id):
+		return DETAILS[id]
 	var lines := PackedStringArray()
 	for action in MODIFIERS[id]:
-		lines.append("%s %+d 战势" % [ACTIONS[action],MODIFIERS[id][action]])
-	return "\n".join(lines)
+		lines.append("%s [cost]战势消耗 %+d" % [ACTIONS[action],MODIFIERS[id][action]])
+	return "\n或 ".join(lines)
 
 
 const TINTS := [Color("#93dffa"), Color("#ffa98f"), Color("#ebc481")]
@@ -63,7 +86,8 @@ var available := [[], []]
 var red_agrees := false
 var decided := false
 var public_active := false
-var faces: Array[Label] = []
+const EffectText = preload("res://scripts/presentation/effect_text.gd")
+var faces: Array[EffectText] = []
 var consent: Button
 var decline: Button
 var proceed: Button
@@ -75,26 +99,27 @@ var active_round := 0
 var seals: Array[Label] = []
 var heading: Label
 var hint: Label
+var steps: Array[Label] = []
 var sequence: Tween
 var busy := false
+const GOLD := Color("#ffdb8e")
+const MUTED := Color("#a2aabe")
+const CARD_ORIGIN := Vector2(192,168)
+const CARD_SPACING := 309
+
+
+func show_step(index: int) -> void:
+	for i in steps.size():
+		steps[i].add_theme_color_override("font_color",GOLD if i == index else MUTED)
 
 
 func ornament(panel: Panel, tint: Color) -> void:
-	panel.draw_rect(Rect2(8,8,262,304),Color(tint,0.38),false,2)
-	panel.draw_rect(Rect2(12,12,254,45),tint.darkened(0.68))
-	panel.draw_rect(Rect2(12,58,254,2),tint)
-	for x in [10,268]:
-		for y in [10,310]:
-			panel.draw_rect(Rect2(x-7,y-7,14,14),Color("#382437"))
-			panel.draw_rect(Rect2(x-4,y-4,8,8),Color("#ffd688"))
-	for y in range(61,169,4):
-		var half := 46 if y < 145 else (169-y)*2
-		panel.draw_rect(Rect2(139-half,y,half*2,4),tint.darkened(0.43))
-		panel.draw_rect(Rect2(144-half,y,maxi(0,half*2-10),4),tint.darkened(0.67))
-	for side in [-1,1]:
-		for j in 5:
-			panel.draw_rect(Rect2(136+side*(59+j*8),110-j*5,6,18-j*2),Color(tint,0.6-j*0.08))
-	panel.draw_rect(Rect2(26,262,226,2),Color(tint,0.4))
+	# 旗面衬托军令图案，底部分隔线留给触发条件。
+	panel.draw_rect(Rect2(2,2,274,56),Color(tint,0.1))
+	panel.draw_rect(Rect2(91,58,96,80),Color(tint,0.12))
+	for row in 6:
+		panel.draw_rect(Rect2(91+row*8,138+row*4,96-row*16,4),Color(tint,0.12))
+	panel.draw_rect(Rect2(24,262,230,1),Color(tint,0.28))
 
 
 func card_label(front, panel: Panel, value: String, y: int, height: int, points: int, tint: Color) -> Label:
@@ -105,41 +130,45 @@ func card_label(front, panel: Panel, value: String, y: int, height: int, points:
 
 func build(front) -> void:
 	net = front.net
-	color = Color("#111726f5")
+	color = Color("#0d1024f7")
 	size = Vector2(1280, 720)
 	z_index = 20
 	hide()
 	history.build(front,self)
 	visibility_changed.connect(history.sync_slots)
-	heading = add_label(front,"",Rect2(240,40,800,64),36,front.GOLD)
-	hint = add_label(front,"",Rect2(100,508,1080,40),19,front.GOLD)
+	heading = add_label(front,"",Rect2(240,40,800,64),34,GOLD)
+	for i in 3:
+		var step: Label = front.caption(["专属翻牌","公共表决","确认军令"][i],Rect2(184+i*156,64,120,36),17,MUTED)
+		step.reparent(heading,false)
+		steps.append(step)
+	hint = add_label(front,"",Rect2(100,512,1080,40),19,front.PAPER)
 	for i in 3:
 		var panel := Panel.new()
-		panel.position = Vector2(192 + i * 309, 168)
+		panel.position = CARD_ORIGIN + Vector2(i * CARD_SPACING,0)
 		panel.size = Vector2(278,320)
 		panel.pivot_offset = panel.size / 2
-		var style: StyleBoxFlat = front.button_style(Color("#100f24").lerp(TINTS[i],0.065),TINTS[i])
-		style.shadow_size = 10
-		style.shadow_offset = Vector2(0,6)
+		var style: StyleBoxFlat = front.button_style(Color("#10132a").lerp(TINTS[i],0.045),TINTS[i])
+		style.set_border_width_all(2)
+		style.shadow_size = 5
+		style.shadow_offset = Vector2(0,4)
 		panel.add_theme_stylebox_override("panel",style)
 		add_child(panel)
 		cards.append(panel)
-		emblems.append(Emblem.place(panel,0,Vector2(139,111),4))
+		emblems.append(Emblem.place(panel,0,Vector2(139,106),4))
 		panel.draw.connect(ornament.bind(panel,TINTS[i]))
 		card_label(front,panel,["蓝方专属","红方专属","双方公共"][i],14,42,20,TINTS[i])
-		seals.append(card_label(front,panel,"令",76,64,38,TINTS[i]))
-		faces.append(card_label(front,panel,"",168,92,19,front.PAPER))
-		var footer := card_label(front,panel,["仅蓝方生效","仅红方生效","双方同意后生效"][i],264,42,15,TINTS[i])
+		seals.append(card_label(front,panel,"令",72,64,38,TINTS[i]))
+		faces.append(EffectText.place(panel,Rect2(15,164,248,96),front._battle_hud.font,"",19,front.PAPER))
+		var footer := card_label(front,panel,"本轮首次满足条件时触发" if i < 2 else "双方同意后生效",267,42,16,TINTS[i])
 		if i == 2:
 			public_footer = footer
-	consent = front.make_button("同意翻牌",Rect2(425,570,200,52))
-	decline = front.make_button("拒绝翻牌",Rect2(655,570,200,52))
-	proceed = front.make_button("开始行动",Rect2(540,570,200,52))
+	consent = front.make_button("同意翻牌",Rect2(414,570,212,58))
+	decline = front.make_button("拒绝翻牌",Rect2(654,570,212,58))
+	proceed = front.make_button("开始行动",Rect2(514,570,252,58))
 	for button in [consent,decline,proceed]:
 		button.reparent(self,false)
-	for button in [consent,proceed]:
-		button.add_theme_stylebox_override("normal",front.button_style(Color("#64462c"),front.GOLD))
-		button.add_theme_stylebox_override("hover",front.button_style(Color("#885d32"),front.PAPER))
+		button.add_theme_font_size_override("font_size",20)
+		front.decorate(button,button != decline)
 	consent.pressed.connect(vote.bind(true))
 	decline.pressed.connect(vote.bind(false))
 	proceed.pressed.connect(confirm_phase)
@@ -148,6 +177,8 @@ func build(front) -> void:
 	flare.hide()
 	add_child(instant)
 	instant.setup(front,self)
+	front.decorate(instant.confirm,true)
+	instant.confirm.add_theme_font_size_override("font_size",19)
 	instant.completed.connect(close_phase)
 
 
@@ -161,10 +192,11 @@ func reset_cards() -> void:
 	if sequence:
 		sequence.kill()
 	flare.hide()
+	show_step(0)
 	heading.modulate = Color.WHITE
 	hint.modulate = Color.WHITE
 	for i in cards.size():
-		cards[i].position = Vector2(192+i*309,168)
+		cards[i].position = CARD_ORIGIN + Vector2(i * CARD_SPACING,0)
 		cards[i].scale = Vector2.ONE
 		cards[i].modulate = Color.WHITE
 
@@ -216,7 +248,7 @@ func deal(front, tutorial := false) -> void:
 		sequence.kill()
 	busy = true
 	heading.text = "第 %d 轮   ·   军令" % front.round_number
-	hint.text = "点击「确认翻牌」。" if teaching else "确认后，双方同时翻开专属军令。"
+	hint.text = "先翻开专属军令，再表决公共军令。"
 	consent.hide()
 	decline.hide()
 	proceed.hide()
@@ -231,7 +263,7 @@ func deal(front, tutorial := false) -> void:
 		faces[i].text = "等待揭晓" if i < 2 else "封存"
 		cards[i].modulate = Color.WHITE
 		cards[i].scale = Vector2.ONE
-		var target := Vector2(192 + i*309,168)
+		var target := CARD_ORIGIN + Vector2(i * CARD_SPACING,0)
 		cards[i].position = target + Vector2((i-1)*84,64)
 		cards[i].modulate.a = 0
 		var delay := 0.07*i
@@ -274,12 +306,15 @@ func ready_to_vote() -> void:
 
 
 func show_votes() -> void:
-	hint.text = "是否揭晓公共军令？双方同意后才会生效。"
+	show_step(1)
+	hint.text = "是否翻开公共军令？一方拒绝即封存。"
 	consent.show()
 	decline.show()
 
 
 func reveal(i: int) -> void:
+	if i == 2 or (net and net.phase == "result"):
+		show_step(2)
 	if i == 2:
 		public_footer.text = "战场军令 · 持续整轮"
 		if dealt[i] in INSTANT:
@@ -314,6 +349,7 @@ func vote(agree:bool) -> void:
 		return
 	decided = true
 	busy = true
+	show_step(2)
 	sequence = create_tween()
 	hint.text = "蓝方%s   ·   红方%s" % ["同意" if agree else "拒绝","同意" if red_agrees else "拒绝"]
 	public_active = agree and red_agrees
@@ -327,6 +363,7 @@ func vote(agree:bool) -> void:
 	else:
 		seals[2].text = "封"
 		faces[2].text = "本轮封存"
+		public_footer.text = "本轮无公共效果"
 		sequence.tween_property(cards[2],"scale",Vector2.ONE*0.94,0.09)
 		sequence.parallel().tween_property(cards[2],"modulate",Color("#999ca8"),0.2)
 		sequence.tween_property(cards[2],"scale",Vector2.ONE,0.12)

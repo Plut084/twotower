@@ -3,7 +3,7 @@ extends Node2D
 const DECK := Vector2(47, 637)
 const DISCARD := Vector2(144, 637)
 const ENEMY := Vector2(1226, 48)
-const CREST := preload("res://assets/textures/blue_crest.png")
+const PixelArt := preload("res://scripts/presentation/pixel_art.gd")
 const GOLD := Color("#f4c276")
 const BLUE := Color("#79d6ff")
 const INK := Color("#12162e")
@@ -19,10 +19,20 @@ func _draw() -> void:
 	for pile in [DECK, DISCARD]:
 		var tint := BLUE if pile == DECK else GOLD
 		for i in range(2,-1,-1):
-			var box := Rect2(pile + Vector2(-10+i*2,-12-i*2), Vector2(18,24))
-			draw_rect(box, INK)
-			draw_rect(box, tint.darkened(i*0.23),false,1)
-		draw_colored_polygon([pile+Vector2(-6,0),pile+Vector2(-1,-7),pile+Vector2(4,0),pile+Vector2(-1,7)],tint)
+			var pos := Vector2(pile) + Vector2(-10+i*2,-12-i*2)
+			var edge := tint.lerp(INK,i*0.23)
+			draw_rect(Rect2(pos,Vector2(18,24)),INK)
+			draw_rect(Rect2(pos+Vector2(1,0),Vector2(16,1)),edge.lightened(0.18))
+			draw_rect(Rect2(pos+Vector2(0,1),Vector2(1,22)),edge)
+			draw_rect(Rect2(pos+Vector2(17,1),Vector2(1,22)),edge.darkened(0.24))
+			draw_rect(Rect2(pos+Vector2(1,23),Vector2(16,1)),edge.darkened(0.32))
+		draw_rect(Rect2(pile-Vector2(8,10),Vector2(14,20)),INK.lerp(tint,0.14))
+		# The top card carries the same faceted stone in each pile's colour.
+		for row in 6:
+			var half := 1+2*mini(row,5-row)
+			var center := Vector2(pile)+Vector2(-1,row*2-6)
+			draw_rect(Rect2(center-Vector2(half,0),Vector2(half,2)),tint.lightened(0.6) if row<3 else tint)
+			draw_rect(Rect2(center,Vector2(half,2)),tint if row<3 else tint.darkened(0.32))
 
 func reset() -> void:
 	for child in get_children():
@@ -112,4 +122,4 @@ func draw_back(back: Node2D) -> void:
 	back.draw_rect(Rect2(-36,-47,72,94),Color("#284271"))
 	back.draw_rect(Rect2(-34,-45,68,90),BLUE,false,1)
 	back.draw_arc(Vector2.ZERO,29,0,TAU,8,GOLD,2)
-	back.draw_texture_rect(CREST,Rect2(-24,-18,48,36),false)
+	back.draw_texture_rect(PixelArt.crest_texture(0),Rect2(-24,-18,48,36),false)

@@ -3,6 +3,8 @@ extends "res://scripts/presentation/pixel_art.gd"
 
 const SKY = preload("res://assets/textures/valley.png")
 @export var battlefield := false
+var sky_texture: Texture2D = SKY
+var storm := false
 var time := 0.0
 
 func _process(delta: float) -> void:
@@ -18,7 +20,7 @@ func _draw() -> void:
 	if battlefield:
 		block(0,307,640,53,Color("#0d1328"))
 	draw_set_transform(Vector2(0,offset))
-	draw_texture_rect(SKY,Rect2(0,0,640,360),false,Color("#eee7ff") if battlefield else Color.WHITE)
+	draw_texture_rect(sky_texture,Rect2(0,0,640,360),false,Color("#eee7ff") if battlefield else Color.WHITE)
 	# Thin banks of illuminated haze at different depths.
 	for layer in 3:
 		for i in 9:
@@ -28,7 +30,7 @@ func _draw() -> void:
 			block(x,y,41+i*7,1,mist)
 			block(x+9,y-1,19+i*4,1,mist)
 			block(x+21,y-2,i*2,1,mist)
-	for i in 14:
+	for i in (0 if storm else 14):
 		var x := 79+(i*83)%485
 		var y := 8+(i*61)%42
 		var shine := maxf(0,sin(time*1.6+i*18))
@@ -36,7 +38,7 @@ func _draw() -> void:
 			block(x-1,y,3,1,Color("#ffeecc",shine))
 			block(x,y-2,1,5,Color("#ffeecc",shine))
 	# Birds coast, then beat their wings in loose formation.
-	for i in 7:
+	for i in (0 if storm else 7):
 		var x := int(time*11+184-i*9)%740-44
 		var y := 113+i%3*4+roundi(sin(time+i)*2)-i
 		var wing := roundi(sin(time*7+i)) if sin(time*2+i)>0 else -1

@@ -262,8 +262,6 @@ func command_value(effect: int,cell,cost: int) -> int:
 			T.ICE:
 				if defender.frozen == 0 and defender.incoming(power) < defender.hp:
 					gain = 12
-		if effect in T.ATTACK_COST_WAIVERS:
-			gain += 2 * front.attack_price(false,cell)
 		if gain > 0:
 			value = maxi(value,base+gain-6)
 	return value

@@ -2,14 +2,17 @@ extends Node2D
 
 signal menu_requested
 signal catalog_requested
+signal match_starting
 signal card_discarded(team: int, kind: int, point: Vector2)
 
 const Spell = preload("res://scripts/cards/spell.gd")
+const EffectText = preload("res://scripts/presentation/effect_text.gd")
 const Effect = Spell.Effect
 @onready var magic = $PixelField/SpellEffects
 const NAMES := ["剑士", "弓手", "枪兵"]
 const Stats = preload("res://scripts/cards/stats.gd")
 const UNIT = preload("res://scenes/unit.tscn")
+const SLOT_RECT := Rect2(0, 0, 44, 36)
 @export_group("兵种属性")
 @export var swordsman: Stats
 @export var archer: Stats
@@ -53,7 +56,7 @@ var advance: Button
 var supply_button: Button
 var restart: Button
 var phase: Label
-var status: Label
+var status: EffectText
 var energy: Label
 var piles: Label
 var opponent: Label
@@ -77,7 +80,6 @@ var show_details := true
 @export_range(1,5) var opening := 2
 @export_range(1,5) var minimum := 2
 @export_range(1,5) var pass_value := 2
-@export_range(1,5) var strike_cost := 1
 @export_range(1,5) var step_cost := 1
 @onready var banner = $HUD/ActionBanner
 var marked_cell
@@ -90,9 +92,10 @@ var handing_over := false
 @onready var motion = $HUD/CardMotion
 var side := 0
 var balance := 2
+# 有记录即已用攻击次数。主动攻击和攻城记为 true，祈愈记为 false。
 var spent_attack := {}
 var newly_deployed := {}
-var forecast: Label
+var forecast: EffectText
 var resolving_cost := 0
 var resolving_siege := false
 var aim = null
@@ -165,6 +168,8 @@ func begin_match() -> void:
 	newly_deployed.clear()
 	side = 0
 	balance = opening
+	gauge.reset(-balance,side)
+	motion.deal_delay = 0.5
 	if net and local_team == 1:
 		$HUD.add_child(preload("res://scripts/presentation/battle_curtain.gd").new())
 		return
@@ -173,7 +178,6 @@ func begin_match() -> void:
 	stage = Stage.EXCHANGE if rules.allow_mulligan else Stage.PLAN
 	status.text = "选择要换掉的牌，或直接保留全部" if stage == Stage.EXCHANGE else "选择手牌或场上的蓝方士兵"
 	refresh_ui()
-	motion.deal_delay = 0.34
 	animate_draw(0)
 	$HUD.add_child(preload("res://scripts/presentation/battle_curtain.gd").new())
 
@@ -194,7 +198,7 @@ func confirm() -> void:
 		refresh_ui()
 		animate_draw(kept)
 		banner.present(0, "第 %d 轮   ·   蓝方先行   ·   战势 %d" % [round_number, balance], 0.95, true)
-		status.text = "空格部署 · 士兵卡拖向友军下令 · 法术卡拖向友军附着"
+		status.text = "空格部署   ·   拖到士兵身上   下令   友军附着   敌军附着"
 	elif stage == Stage.PLAN:
 		change_side(pass_value)
 	elif stage == Stage.END:
@@ -226,10 +230,12 @@ func step_price(origin = null) -> int:
 	return orders.price(step_cost,side,Orders.MOVE,origin != null and origin.unit.shield > 0)
 
 
-func attack_price(siege := false, origin = null) -> int:
-	if ready_unit(origin) and not spent_attack.has(origin.unit) and (origin.unit.lightning_attack or origin.unit.boon in Tactics.ATTACK_COST_WAIVERS):
-		return 0
-	return orders.price(strike_cost,side,Orders.SIEGE if siege else Orders.ATTACK)
+func attack_price(siege := false, _origin = null) -> int:
+	return orders.price(0,side,Orders.SIEGE if siege else Orders.ATTACK)
+
+
+func has_attacked(unit) -> bool:
+	return spent_attack.get(unit,false)
 
 
 func shield_amount(amount: int) -> int:
@@ -467,7 +473,7 @@ func commit(cost: int) -> void:
 		status.text = "蓝方获胜" if side == 0 else "红方获胜"
 	else:
 		stage = Stage.PLAN if net or side == 0 else Stage.BATTLE
-		status.text = "战势归零，仍可行动一次" if balance == 0 else "选择手牌或士兵继续行动"
+		status.text = "战势归零，仍可行动" if balance == 0 else "选择手牌或士兵继续行动"
 	refresh_ui()
 
 
@@ -620,6 +626,7 @@ func button_style(fill: Color, border: Color) -> StyleBoxFlat:
 func reset_match() -> void:
 	if stage == Stage.BATTLE:
 		return
+	match_starting.emit()
 	round_number = 1
 	for player in players:
 		player.reset(rules, selected_deck if player == mine else (net.guest_deck if net else []))
@@ -668,7 +675,7 @@ func deploy(slot, kind: int, owner := -1) -> void:
 
 func slot_at(point: Vector2):
 	for slot in slots:
-		if Rect2(0, 0, 44, 36).has_point(slot.get_global_transform_with_canvas().affine_inverse() * point):
+		if SLOT_RECT.has_point(slot.get_global_transform_with_canvas().affine_inverse() * point):
 			return slot
 	return null
 
@@ -688,7 +695,7 @@ func apply_damage(damage: Dictionary, direct_hp_loss := false, thaw_target = nul
 				target.frozen = 0
 				target.frozen_during_attack = false
 				if target.hp > 0:
-					$PixelField/Effects.popup(target.to_global(Vector2(0,16)),"解冻",GOLD)
+					$PixelField/Effects.popup(target.to_global(Vector2(0,16)),"解冻",GOLD,"frost")
 			if target.hp == 0:
 				target.fall()
 				fallen.append(target.get_parent())
@@ -710,11 +717,12 @@ func cast_spell(kind: int, target) -> void:
 	var cells := affected_slots(spell,target)
 	var priority = aid_target(spell,cells)
 	var damage := {}
-	status.text = "%s施放%s · %s" % ["蓝方" if side == 0 else "红方", card_name(kind), spell.summary()]
-	await magic.play(spell, cells)
+	status.text = "%s施放%s · %s" % ["蓝方" if side == 0 else "红方", card_name(kind), spell.card_preview(true)]
+	if not spell.card_condition().is_empty():
+		status.text += "  ·  " + spell.card_condition()
+	magic.play(spell, cells, side)
+	await magic.impacted
 	players[side].discard.append(kind)
-	var discard_cell = cells[cells.size() / 2]
-	card_discarded.emit(side, kind, discard_cell.to_global(Vector2(22,17)))
 	for cell in cells:
 		var unit = cell.unit
 		if not unit:
@@ -723,7 +731,7 @@ func cast_spell(kind: int, target) -> void:
 		match spell.effect:
 			Effect.HOLY_SHIELD:
 				unit.set_boon(Tactics.BLESS)
-				$PixelField/Effects.popup(point,"圣盾",Spell.TINTS[spell.effect])
+				$PixelField/Effects.popup(point,"圣盾",Spell.TINTS[spell.effect],"ward")
 			Effect.HEAL, Effect.FIELD_AID:
 				if not spell.accepts(cell,side):
 					continue
@@ -733,19 +741,24 @@ func cast_spell(kind: int, target) -> void:
 				unit.add_shield(gain)
 				var label := "+%d" % amount
 				if gain > 0:
-					label += " 盾+%d" % gain
-				$PixelField/Effects.popup(point, label, Spell.TINTS[spell.effect])
+					label += " [shield]+%d" % gain
+				$PixelField/Effects.popup(point, label, Spell.TINTS[spell.effect],"heal")
 			Effect.FROST:
 				unit.frozen = maxi(unit.frozen, spell.power)
 				unit.refresh()
-				$PixelField/Effects.popup(point, "冻结", Spell.TINTS[spell.effect])
+				$PixelField/Effects.popup(point, "冻结", Spell.TINTS[spell.effect],"frost")
 			_:
 				var power := spell.damage_to(unit)
 				var actual: int = unit.incoming(power)
 				damage[unit] = power
-				unit.hit()
-				$PixelField/Effects.popup(point, "抵挡" if actual == 0 else "-%d" % actual, Spell.TINTS[spell.effect])
+				var block_icon := "ward" if unit.boon == Tactics.BLESS else "shield"
+				$PixelField/Effects.popup(point,"抵挡" if actual == 0 else "-%d" % actual,Spell.TINTS[spell.effect],block_icon if actual == 0 else "damage")
 	if priority:
 		orders.consume(side,Orders.HEAL)
 	if not damage.is_empty():
 		await apply_damage(damage,false,target.unit if spell.effect == Effect.FIRE else null)
+	if magic.active:
+		await magic.completed
+	# 等落点余光散开再飞往弃牌堆，避免卡面遮住命中特效。
+	var discard_cell = cells[cells.size() / 2]
+	card_discarded.emit(side, kind, discard_cell.to_global(Vector2(22,17)))

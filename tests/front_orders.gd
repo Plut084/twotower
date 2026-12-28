@@ -1,6 +1,7 @@
 extends SceneTree
 
 const O = preload("res://scripts/front/front_orders.gd")
+const EffectText = preload("res://scripts/presentation/effect_text.gd")
 var game
 var orders
 var cells
@@ -57,6 +58,28 @@ func check_single_use() -> void:
 	orders.available = [[],[]]
 
 
+func check_card_text() -> void:
+	for id in O.TITLES.size():
+		var title: String = O.TITLES[id]
+		var slot := 0 if id in O.PERSONAL else 2
+		orders.dealt[slot] = id
+		orders.history.ids = orders.dealt.duplicate()
+		orders.reveal(slot)
+		var hover: Control = orders.history.make_card(slot)
+		for card in [orders.cards[slot],hover]:
+			for line in card.get_children():
+				if line is EffectText:
+					check(O.description(id) in line.text,title+" · 军令原文")
+					check(line.get_rect().end.y <= (212 if card == hover else 262),title+" · 正文与生效条件分开")
+					for runs in line.lines:
+						check(line.line_width(runs,17) <= line.size.x,title+" · 说明能以至少 17 像素显示")
+		hover.free()
+	orders.history.clear()
+	check("战势消耗" in O.description(O.CAST),"施法令标明战势消耗")
+	check("射程" in O.description(O.FOG) and "祈愈" in O.description(O.FOG),"浓雾标明射程和祈愈")
+	check("上下左右" in O.description(O.ALONE),"孤军奋战标明相邻范围")
+
+
 func run() -> void:
 	Engine.time_scale = 8
 	var court = preload("res://scenes/court.tscn").instantiate()
@@ -73,6 +96,7 @@ func run() -> void:
 	game.orders_enabled = false
 	cells = game.slots
 	orders = game.orders
+	check_card_text()
 	check_single_use()
 	seed(491)
 	var previous := []
@@ -153,7 +177,7 @@ func run() -> void:
 	scenario([O.RESERVE,O.SHORTAGE])
 	game.deploy(cells[4],1)
 	game.deploy(cells[12],0)
-	check(game.attack_price()==0 and game.attack_price(true)==game.strike_cost,"进攻令不减攻城费用")
+	check(game.attack_price()==0 and game.attack_price(true)==0,"攻击与攻城均为零费，进攻令不返还战势")
 	check(game.strike_power(cells[4].unit,cells[12]) == maxi(0,cells[4].unit.stats.attack-6),"远射减伤")
 	orders.consume(0,O.ATTACK,false)
 	check(orders.available[0]==[O.SHORTAGE],"近战保留箭矢短缺")

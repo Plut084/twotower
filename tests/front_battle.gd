@@ -10,6 +10,42 @@ func check(ok: bool, label: String) -> void:
 		failures += 1
 		push_error(label)
 
+func check_attack_actions(game) -> void:
+	game.confirm()
+	game.balance = 0
+	game.blue.hand.assign([13])
+	var priest = game.slots[1]
+	var attacker = game.slots[2]
+	var empty = game.slots[5]
+	var enemy = game.slots[9]
+	var sieger = game.slots[17]
+	var castle = game.castles[1]
+	game.deploy(priest,14)
+	game.deploy(attacker,0)
+	game.deploy(enemy,0)
+	game.deploy(sieger,0,0)
+	game.source = attacker
+	game.refresh_ui()
+	game.update_aim(enemy,false)
+	game.update_forecast(Vector2.ZERO,-1,enemy)
+	check(game.gauge.ghost == 0 and "无法移动" in game.forecast.text,"攻击预览不扣战势并提示移动限制")
+	check(game.can_step(attacker,empty) and game.card_target(13,attacker),"攻击前可移动或突进")
+	await game.order(attacker,enemy)
+	check(game.balance == 0 and game.side == 0 and game.can_input() and enemy.unit.hp == 22,"零战势主动攻击后不换手")
+	check(not game.can_strike(attacker,enemy) and not game.can_step(attacker,empty) and not game.card_target(13,attacker),"攻击后不能再攻击、移动或突进")
+	check(not game.spent_attack.has(enemy.unit) and not attacker.unit.has_debuff(),"反击不占次数，攻击后不能移动不是负面状态")
+	await game.order(attacker,empty)
+	await game.play_card(0,attacker,empty)
+	check(not empty.unit and attacker.unit and game.blue.hand == [13] and game.balance == 0,"非法移动和突进不扣牌或战势")
+	var hp: int = castle.hp
+	await game.order(sieger,castle)
+	check(castle.hp == hp-8 and game.balance == 0 and game.side == 0,"其他士兵可继续免费攻城")
+	check(not game.can_step(sieger,game.slots[16]) and game.dash_cells(sieger).is_empty(),"攻城后无法移动或突进")
+	game.balance = 2
+	await game.order(priest,attacker)
+	check(game.balance == 2-game.Tactics.PRAYER_COST and not game.can_strike(priest,enemy),"祈愈仍消耗战势和攻击次数")
+	check(game.can_step(priest,game.slots[0]) and game.card_target(13,priest),"祈愈后仍能移动或突进")
+
 func run() -> void:
 	Engine.time_scale = 8
 	var game = preload("res://scenes/front.tscn").instantiate()
@@ -82,6 +118,8 @@ func run() -> void:
 	check(enemy.unit==null,"圣裁击杀")
 	game.reset_match()
 	check(game.stage == game.Stage.EXCHANGE and game.army(1).is_empty() and game.blue.discard.is_empty(), "重新开局")
+	await check_attack_actions(game)
+	await process_frame
 	game.free()
 	var tutorial = preload("res://scenes/training.tscn").instantiate()
 	root.add_child(tutorial)

@@ -1,54 +1,84 @@
 @tool
 extends "res://scripts/presentation/pixel_art.gd"
 
-const CRESTS := [preload("res://assets/textures/blue_crest.png"), preload("res://assets/textures/red_crest.png")]
-
 const BRASS := Color("#ac7252")
 const LIGHT := Color("#ffdf96")
 const OBSIDIAN := Color("#12112a")
 
+var tremor: Tween
+var displacement := Vector2.ZERO
+
+
+func shake(direction: Vector2, strength: float) -> void:
+	if tremor and tremor.is_valid():
+		tremor.kill()
+	var impulse := direction.normalized() * strength
+	tremor = create_tween()
+	_shake_frame(0.0, impulse)
+	tremor.tween_method(_shake_frame.bind(impulse), 0.0, 1.0, 0.13 + strength * 0.012)
+
+
+func _shake_frame(t: float, impulse: Vector2) -> void:
+	var kick := impulse * cos(TAU * 2.25 * t) + impulse.orthogonal() * sin(TAU * 3 * t) * 0.42
+	var offset := (kick * (1.0 - t) * (1.0 - t)).round()
+	if offset == displacement:
+		return
+	position += offset - displacement
+	displacement = offset
+	queue_redraw()
+
+
 func _draw() -> void:
 	draw_bridge()
+	# Keep the card tray and scoreboard aligned with their CanvasLayer labels.
+	var fixed := -displacement / scale
+	draw_set_transform(fixed)
 	draw_command_panel()
-	for x in [214,310,406]:
-		block(x-37,87,94,18,Color("#16172bee"))
-	block(0,0,640,55,Color("#0e1027ee"))
-	block(0,54,640,1,Color("#947257"))
+	draw_zone_labels()
+	block(0,0,640,55,Color("#0e1027f8"))
+	block(0,54,640,1,Color("#aa8057"))
 	for side in 2:
-		draw_set_transform(Vector2(640*side,0),0,Vector2(1-2*side,1))
+		draw_set_transform(Vector2(640*side,0) + fixed,0,Vector2(1-2*side,1))
 		var tint: Color = TEAM_COLOR[side]
 		for row in 54:
-			var width := 146-maxi(0,row-30)
-			block(0,row,width,1,TEAM_DEEP[side].lerp(INK,0.45+row*0.007))
-			block(width,row,1,1,tint.darkened(0.38))
-		block(0,53,123,1,tint)
+			var width := 142-maxi(0,row-36)
+			block(0,row,width,1,TEAM_DEEP[side].lerp(OBSIDIAN,0.31+row*0.009))
+			block(width,row,1,1,tint.darkened(0.34))
+		block(0,53,126,1,tint)
+		block(11,0,32,36,OBSIDIAN)
+		diamond(27,36,16,13,OBSIDIAN)
 		block(12,0,30,36,GOLD)
-		diamond(27,36,15,11,GOLD)
-		block(13,0,28,36,TEAM_DEEP[side])
+		diamond(27,36,15,11,LIGHT)
+		block(13,0,28,35,TEAM_DEEP[side])
 		diamond(27,35,14,10,TEAM_DEEP[side])
-		block(15,0,1,36,tint.darkened(0.35))
-		block(38,0,1,36,tint.darkened(0.35))
-		draw_texture(CRESTS[side],Vector2(15,13))
-		diamond(27,37,2,2,tint)
-		block(159,11,73,1,Color("#735b53"))
-		diamond(234,11,3,3,GOLD)
+		for x in [15,38]:
+			block(x,0,1,36,tint.darkened(0.35))
+			diamond(x,35,1,1,LIGHT)
+		draw_crest(side,Rect2(15,12,24,18))
+		block(164,8,69,1,Color("#795b50"))
+		diamond(288,8,2,2,GOLD)
 	draw_set_transform(Vector2.ZERO)
 
 
+func draw_zone_labels() -> void:
+	for i in 3:
+		var x := 177+96*i
+		var tint: Color = [TEAM_COLOR[0],LIGHT,TEAM_COLOR[1]][i]
+		block(x,90,94,16,OBSIDIAN)
+		block(x+3,87,88,3,OBSIDIAN)
+		block(x+2,91,90,14,OBSIDIAN.lerp(tint,0.1))
+		block(x+4,88,86,3,OBSIDIAN.lerp(tint,0.1))
+		block(x+4,87,86,1,tint)
+
+
 func draw_command_panel() -> void:
-	block(6,285,628,72,Color("#101024"))
-	block(8,287,624,68,Color("#15172d"))
-	for x in [12,518]:
-		block(x,291,100,59,Color("#22223d"))
-		block(x,291,100,1,Color("#4e4960"))
-		block(x,349,100,1,Color("#111024"))
-	block(8,287,624,1,GOLD)
-	block(8,354,624,1,Color("#795b64"))
-	for x in [8,632]:
-		for y in [287,354]:
-			diamond(x,y,3,3,GOLD)
+	block(0,285,640,75,Color("#0c0e21"))
+	block(0,286,640,74,Color("#191c35"))
+	block(119,286,395,74,Color("#0e1126"))
+	block(0,286,640,1,Color("#a37e58"))
 	for x in [118,514]:
-		block(x,295,1,52,Color("#50425e"))
+		block(x,295,1,52,Color("#464360"))
+
 
 func draw_bridge() -> void:
 	# The parapet, recessed playing surface and lower arches share one stone frame.
@@ -94,9 +124,6 @@ func draw_bridge() -> void:
 			for y in [110,252]:
 				block(left,y,44,2,tone.darkened(0.35))
 				block(left+3,y,38,1,tone)
-				if y > 200:
-					diamond(left+22,y+1,3,3,OBSIDIAN)
-					diamond(left+22,y+1,2,2,LIGHT)
 		for y in [124,169,211,250]:
 			block(x+2,y,156,1,Color(tone,0.13))
 	for y in range(117,250,6):

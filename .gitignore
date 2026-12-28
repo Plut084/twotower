@@ -1,5 +1,6 @@
 .godot/
 /test-*.log
 /.mono/
+/build/
 /previews/preview.png*
 /previews/*_preview.png*

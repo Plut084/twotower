@@ -1,6 +1,7 @@
 extends Resource
 
 const Spell = preload("res://scripts/cards/spell.gd")
+const Tactics = preload("res://scripts/cards/tactics.gd")
 @export_group("法术卡")
 @export var spells: Array[Spell] = [
 	preload("res://resources/spells/fireball.tres"), preload("res://resources/spells/arrow_rain.tres"),
@@ -32,15 +33,23 @@ const EXTRA_NAMES := ["斧兵", "骑兵", "牧师"]
 func troop_name(kind: int) -> String:
 	return EXTRA_NAMES[kind - 3 - spells.size()]
 
-func ability(kind: int) -> String:
+func ability(kind: int, detailed := false) -> String:
 	if kind == 2:
-		return "架枪 · 敌军进入相邻格时，本阶段停止主动移动。"
+		if detailed:
+			return "[root]架枪 · 敌军进入相邻格时\n使其定身，本阶段内无法主动移动"
+		return "架枪 · 敌军进入邻格时\n[root]定身至本阶段结束"
 	if kind < 3 or is_spell(kind):
 		return ""
 	match EXTRA_TROOPS[kind - 3 - spells.size()]:
-		AXEMAN: return "破盾 · 主动攻击敌兵前清空护盾值并移除圣盾。"
-		CAVALRY: return "奔袭 · 普通移动最多两格，可转向，不能穿过单位。"
-		PRIEST: return "祈愈 · 花 1 战势治疗其他友军 9 点，与攻击共用次数。"
+		AXEMAN: return "[sunder]破盾 · 主动攻击敌兵前\n清空护盾值与圣盾"
+		CAVALRY:
+			if detailed:
+				return "[move]奔袭 · 普通移动 1–2 格\n可转向，不能穿过其他士兵"
+			return "奔袭 · 普通移动 [move]1–2\n可转向，不可穿兵"
+		PRIEST:
+			if detailed:
+				return "祈愈 · 消耗 [momentum]%d 战势\n为射程内一名伤兵恢复 %d 点生命\n仅限其他友军，与攻击共用次数" % [Tactics.PRAYER_COST,Tactics.PRAYER_HEAL]
+			return "祈愈 [cost]%d  其他友军 [heal]%d\n与攻击共用次数" % [Tactics.PRAYER_COST,Tactics.PRAYER_HEAL]
 	return ""
 
 func counts() -> Array:

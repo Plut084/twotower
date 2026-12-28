@@ -44,10 +44,14 @@ func replay() -> void:
 	battle_requested.emit()
 
 
+func can_confirm_lesson() -> bool:
+	if stage == Stage.EXCHANGE:
+		return lesson == Lessons.Lesson.KEEP and swaps == [3]
+	return stage == Stage.PLAN and lesson in [Lessons.Lesson.PASS,Lessons.Lesson.REGROUP]
+
+
 func confirm() -> void:
-	if lesson not in [Lessons.Lesson.KEEP,Lessons.Lesson.PASS] or stage not in [Stage.EXCHANGE,Stage.PLAN]:
-		return
-	if briefing.visible or (stage == Stage.EXCHANGE and swaps != [3]):
+	if briefing.visible or not can_confirm_lesson():
 		return
 	lesson += 1
 	super.confirm()
@@ -94,7 +98,7 @@ func refresh_ui() -> void:
 		result_title.text = "演练完成"
 		result_body.text = "已攻破红堡  ·  现在可以自由搭配手牌了"
 		return
-	advance.disabled = advance.disabled or lesson not in [Lessons.Lesson.KEEP,Lessons.Lesson.PASS] or (lesson == Lessons.Lesson.KEEP and swaps.is_empty())
+	advance.disabled = advance.disabled or not can_confirm_lesson()
 	supply_button.disabled = supply_button.disabled or lesson != Lessons.Lesson.DRAW
 	for button in [advance,supply_button]:
 		button.modulate = Color("#9494a8") if button.disabled else Color.WHITE

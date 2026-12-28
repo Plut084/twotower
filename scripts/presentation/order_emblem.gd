@@ -8,92 +8,99 @@ const TINTS := [Color("#e7ac58"),Color("#68b9ec"),Color("#be8df2"),Color("#ed737
 # 每行用 / 分隔像素行。深浅三色随军令变化，金属、木材与宝石共用调色板。
 const ART := [
 	# 补给令 · 粮袋
-	"....hlhhlh/....lmmmlm/.....dmmd/....gggggg/...lhlllllm/..lhllllllmm/.lhllggggllmm/.lllggyygglmm/.lllgyhhygllm/.mllygyygllmm/.mlllggggllmm/..mmlllllmmm/...dddddddd",
+	"....lh.glm/....lmylmd/.....wmdw/....ygyggg/...hllymlld/..hlllmmlmmd/.hlmmggggmmmd/.llmgyyyygmmd/.lmmgyhhygmdd/.mmmdgyygdmdd/.lmmmddddmmdv/..dmmlmmmdvv/...vddddddv",
 	# 征兵令 · 羽盔
-	".....rrrrrr/...rrrooorrr/..rroo....rrr/..ro.......rr/..r..gggg...r/....hlllllm/...hllmmmmlm/..hllmmmmmmmd/..llllggggggg/..mmmdggggggg/..mmd....g/..mmd.hh.g/..mmd.ml.g/..dd..mm",
+	".....rrrrre/...roorrrree/..ror....reee/..re......ree/..e..yygg..re/....hlhlmmd/...hlllmmlmd/..phlmmmlmmdv/..hllyyyyyyyg/..mlmgwkkgygg/..mmv.hhkg/..mdv.wskg/..ldn..sgg/..dd...gg",
 	# 施法令 · 星杖
-	".........h/........hlm/...y...hllmm/..yyy.hllmmmd/...y...hlmmd/......g.mmd.g/......gggdgg/.......gggg..y/......gwg...yyy/.....gwg.....y/....gwg/...gwg/..gwg/.yyg/.gg",
+	".........h/........hpm/...y...hpmlm/..yhy.hplmmdv/...g...lmmdv/......y.dmddg/......gygvgw/.......yygg..y/......gsg...yhy/.....gyg.....g/....gwg/...gsg/..gyg/.hyw/.gg",
 	# 号令 · 军旗
-	"..y/.ygy/..glllll/..glmmmmllmmm/..glmhmmmmmmd/..glhhhmmmd/..glmhmmmmd/..gmmmmmmmmd/..gddddmmmmmd/..w....ddddd/..w/..w/..g/.ygy",
+	"..h/.ygy/..ghllll/..ylmmmllmmmd/..ylmhmmmlmdd/..ylhyhmmmd/..ylmhmmmdl/..ylmmmmdlmm/..gwdddmmlmmd/..g....ddddv/..g/..w/..g/.ygg",
 	# 轻装行军 · 翼靴
-	"hhhhhh/..hllllhh/..hhlllllh/.hhhhlmmmmdgg/..hlllllmggmd/...hhhlmggmmd/.....hlgmmmd/......gmmmd/.....wggggg/.....wggwwww/.....wwwwwwgg/.....ddddddddd",
+	"hhhhhl/..llmlhhl/..hhhhmmlld/.lllmllmmlgyg/...hhhlmyyhmd/....llgywmmdv/.....lymmmdv/......ygggmd/.....wyhhyg/.....gmgywmmd/.....yllmmmdgd/.....wggggggww",
 	# 泥泞道路 · 泥脚印
-	"..lll/...llm...l/..llmm..lll/..llmm...l/..mmm/...dd....llm/..lll...hllmm/..mmm...hllmm/........llmmm/.m......mmm/...mm...dd/lllm...lll..mm/.dd....mmmllmm",
+	"..hll/...lmm...h/..hlmm..hlm/..lmmd...d/..mmd/...dv....llm/..hml...hlmmv/..mmd...lmmmvv/...d....mmmdv/.m...d..dmmv/...mm....vv/lmmd...lhm..md/.dv..ddmmmdddv",
 	# 战时征调 · 金币与征调书
-	"..hhhhhhhhhh/.hyyyyyyyyyyg/.hggggggggggg/..hyllllllg/..hywwwwlyg/..hyyyyyyyg/..hywwwyygggg/..hyyyyygyyyyg/..hywwgyyhyyyg/.ggggggyyhhyyyg/.hyyyygyyhhyyyg/..ggggggyyyyyg/........ggggg",
+	"..hhhhhhhhhh/.hyyyyyyyyyyg/.gwwwwwwwwwgg/..hllllllly/..hlwwwllly/..hllllllly/..hlwwwwlgggg/..hlllllgyyyyg/..hlwwgyyhymyg/.gyyyygyyhmymyg/.hyyyygyymgyyyw/..ggggwgyyyygw/........ggggg",
 	# 魔力乱流 · 漩涡
-	"....lllllll/..llhhllllmm/.lhhmm...llmm/.lhm..lll..mm/lhm..lhhhll.m/lm..lhm..ll.m/lm..lm.y..l.m/.m..lm.y..l.l/.m..lll..lm.hl/.mm...lllm.mhl/..mm......mhl/...mmmmmmlll/.....lllll",
+	"....lphllll/..lphhllmmmd/.lplmm...lmmd/.hlm..lpl..dd/lhm..lphpll.d/lm..lpm..lm.m/lm..lm.y..m.m/.m..lm.g..m.m/.m..lmm..mm.lm/.md...mmmd.mhl/..dd......lhl/...dmmmmmllm/.....dmmmd",
 	# 进攻令 · 直剑
-	"...........h/..........hhs/.........hhss/........hhss/.......hhss/..g...hhss/..yg.hhss/...yghss/....ygg/...wgygg/..wg..yg/.yg....g/gy",
+	"...........h/..........has/.........hasn/........hasn/.......hasn/..y...hasn/..hy.hasn/...yghsn/....ygy/...wbyyg/..wg..hg/.yg....g/gg",
 	# 强袭令 · 爆裂
-	"......h.....m/.l....hl...lm/.lm..hlm..lm/..lm.hlmmllm/..lllhyyylmm/..mlyyhhylm...l/lllyyhhhyyllll/..mlyhhhylmm/..lmyyyyllm/.lm.mllm.mlm/.m..ml.m..mm/...lm......m",
+	"......h.....m/.l....hl...om/.om..hlm..om/..ym.lymmlom/..lyohyyyymd/..moyyhhyym...l/lloyyhhhyyoolm/..moyhhhylmd/..lmyyyyllm/.om.molm.mom/.d..ml.m..md/...lm......d",
 	# 备战令 · 护盾
-	"......yy/...yyyhgyyy/.yyhllllllgy/.yglllhlllmg/.yglmmhmmmmg/.yglmmhmmmmg/.yglmmhmmmmg/.ygmmmhmmdmg/..ygmmhmmdg/..ygmmhmdgg/...ygmhddg/....ygmdg/.....ygg/......g",
+	"......hy/...yyyhyyyg/.yyhlhllmlgg/.yghlhlmlmgd/.ygllhlmmmgw/.ygmmhlmmdgw/.ygmmhlmmdgw/.ygmmhlmddgw/..ygmhlmdgw/..ygmhlmdgw/...ygmldgw/....ygmgw/.....ygw/......w",
 	# 反击令 · 回转箭头
-	".....h/....hh/...hhl/..hhlllllll/.hhlllllllllm/hhllmmmmmmmmlm/.llmmm.....mlm/..lmmm.....mlm/...lmm.....mlm/....mm....mlm/.....m..mlllm/.......mllmm/......mmm",
+	".....l/....hl/...hlm/..hplllllll/.hllmmmmmmmlm/hllmmddddmmmlm/.lmmm......mlm/..lmmm.....mmd/...mmd.....mmd/....md....mmd/.....d..mmmd/.......mmmd/......mdd",
 	# 急救令 · 药箱
-	"....gggggg/....g....g/..llllllllll/.hllllllllllm/hmmmmhhmmmmmmh/lmmmmhhmmmmmml/lmmhhhhhhmmmml/lmmhhhhhhmmmml/lmmmmhhmmmmmml/lmmmmhhmmmmmml/mddddddddddddm/.mmmmmmmmmmmm",
+	"....hyyygg/....g....w/..pllllllllm/.hlmmmmmmmllm/hymlmhhmmmllym/lymmlhhmmmllgd/gwmhhhhhhmmdwd/lmmhhhhhhmmmmd/lmmmlhhmmmmmmd/lmmmlhhmmmmmmd/mgddddddddddgv/.vddddddddddv",
 	# 破城令 · 开裂城塔
-	".ss..ss..ss/.hh..hh..hh/.ssssssssss/..sssr.sss/..ssr.ssss/..sr..ssss/..ssrr..ss/..ssssr.ss/..sssr.sss/.sssr..ssss/.ssr..sssss/ssr...ssssss/gggg..gggggg",
+	".ha..ha..ha/.as..as..as/.ssnsssnsss/..nnnr.nnn/..asr.sssn/..sr..ansn/..ssro..ss/..asssr.ss/..nssr.asn/.assr..nsnn/.ssr..asssn/asn..ssssssn/ggg..ggggggg",
 	# 整军令 · 叠牌
-	"....mmmmmmmmmm/....mhhhhhhhhm/..gggggggggg.m/..gyyyyyyyyg.m/llllllllll.g.m/lhhhhhhhhl.g.m/lhlyyyylhl.g.m/lhlyggylhl.gmm/lhlyggylhl.gg/lhlyyyylhl/lhhhhhhhhl/lmmmmmmmml",
+	"....yhhhhhhyyg/....ysssssssdg/..yhhhhhhyyg.g/..hassssssdgwg/hyyyyyyyyg.g.g/hgwwwwwwgg.g.g/hgwgyygwgg.g.g/hgwyhhywgg.ggw/hgwgyygwgg.gw/hgwwwwwwgg/hyyyyyyyyg/gggggggggw",
 	# 急行令 · 双箭头
-	"hh.....hh/hhl....hhl/.hhl....hhl/..hhl....hhl/...hhl....hhl/....hhl....hhl/....llm....llm/...llm....llm/..llm....llm/.llm....llm/llm....llm/mm.....mm",
+	"hl.....hl/hlm....hlm/.hlm....hlm/..hlm....hlm/...hlm....hlm/....hlm....hlm/....lmd....lmd/...lmd....lmd/..lmd....lmd/.lmd....lmd/lmd....lmd/md.....md",
 	# 背水一战 · 逆浪
-	"......h/.....hhl/....hhyyl/...hhyhyyl/..hyyhhhyyl/.....lhm/.....lhm/.....lhm/.bb..mmm..bb/hhbb.....hhbb/bbhhbbbhhhbbb/.bbbhhhhbbbb/..bbbbbbbb",
+	"......h/.....hyl/....hyyyl/...hylhlyl/..hlyhhhlyl/.....hlm/.....lmm/.....lmd/.ab..lmd..ab/hhab.....hhbb/abbhbbbaahbbn/.nbbaahhbbbn/..nnnbbbnn",
 	# 坚壁清野 · 木栅栏
-	"..y....y....y/.ygy..ygy..ygy/.ggg..ggg..ggg/.gwg..gwg..gwg/lllllllllllllll/mhmmmmmhmmmmmhm/.gwg..gwg..gwg/.gwg..gwg..gwg/lllllllllllllll/mhmmmmmhmmmmmhm/.gwg..gwg..gwg/.www..www..www",
+	"..h....h....h/.ygg..ygg..ygg/.gwg..gwg..gwg/.gwk..gwk..gwk/llhllllhllllhll/mdyddddyddddydm/.gwk..gwk..gwk/.gwk..gwk..gwk/llhllllhllllhll/mdyddddyddddydm/.gwk..gwk..gwk/.wwk..wwk..wwk",
 	# 箭矢短缺 · 断箭
-	".........hhhhh/..........hssh/..........hssh/.........g.hsh/........g...hh/.......g.....h/....r/...rr.rr/....rr.r/.....r/...g..r/.lg/lgm/mm",
+	".........hhhhh/..........ahs/..........hasn/.........yg.sn/........yg..sn/.......yg....n/..r..r/...r..o.r/....rr.r/...g.r/..yg..r/.hygg/lyg..g/mg",
 	# 战鼓擂动 · 战鼓
-	".yy........yy/..yg......gy/...wg....gw/....ww..ww/..hhhhhhhhhh/.hyyyyyyyyyyh/.gggggggggggg/.rlyrrlyrrlyr/.rylrrylrrylr/.yrryyrryyrry/.rrrrrrrrrrrr/.gggggggggggg/..yyyyyyyyyy",
+	".hy........hy/..yg......yg/...wg....gw/....ww..ww/..hhhhhhaaaa/.hlyyyyyyyyyg/.gwwwwwwwwwww/.rhyrrhyrrhyr/.ryorryorryor/.yrryyrryyrry/.ereeeereeeer/.yygyyygyyygy/..gggggggggg",
 	# 魔力充盈 · 药瓶
-	".....gggg/.....wwww/....hhhhhh/.....s..s/....hs..ss/...hs....ss/..hsllllllss/.hsmmmmhlmmss/.hsmmmhhlmmms/.hsmhmmmmmmms/.hsmmmmmllmms/..ssllllllss/...ssssssss",
+	".....yygg/.....ggww/....haaaas/.....a..n/....hs..sn/...ha....sn/..hsplllllsn/.hsmmmlhlmmsn/.hsmlmhhlmmdn/.hshmmmmmmmdn/.nsmmmmmllmdn/..nsllllllsn/...nnnnnnn",
 	# 重甲负担 · 铠甲
-	".lll......lll/hhllm....mllhh/hlllmggggmlllh/mmllllggllllmm/dmmhllllllhmmd/..mmlhmmhlmm/..mmmlhhlmmm/...mmllllmm/...dmmmmmmd/...gggyyggg/...mmmggmmm/..mmmddddmmm/..dd......dd",
+	".lll......lll/hhllm....mllpp/hlmmdyyyygdmlh/mmlllmggmllldd/dnnhllmlllhmnd/..mmlhmmhlmd/..nmdlhhlmdn/...nmmllmdn/...nndmmdnn/...gyyygggg/...mggggmmn/..mmdn..nmdn/..dn......nd",
 	# 战地征召 · 号角
-	"...........yy/..........ygy/.........yggy/.......yygggy/..yyyyyyggggy/ggyyyyggggggy/ggggggggwwwgy/..wwwwww..wgy/....rrr....wy/....ror/....ror/....r.r",
+	"...........hy/..........hyg/.........hygg/.......hyygyg/..hhhhhyyggyg/hyyyyyyggwwyg/ggggggwwwwwyg/..wwwwww..wgg/....rrr....wg/....ror/....rer/....e.r",
 	# 破釜沉舟 · 燃烧的铁釜
-	"......l/......hl..l/...l..hhl.lm/..lm.lhylhlm/..lllhyyhllm/..lmhyyyyhm/.ssssssssssss/hhddddddddddhh/h.dssssd.ssd.h/.sdsssd.ssdds/..dssssd.sdd/..ddssd.sddd/...ddd.dddd/..ss......ss",
+	"......o/......hy..o/...o..hhy.ym/..mo.ohyyhym/..ommyhhyomd/..lmhyyyyhm/.aaassssssssn/hnnnnnnnnnnnnh/h.nasssd.ssn.h/.ndsss..ssndn/..nsnnr.ssnn/..nnss.ssnnn/...nnn.nnnn/..nn......nn",
 	# 浓雾弥漫 · 雾带
-	".....hhhh/....hllllh/..hhllllllhh/.hllllllllllh/.mmmmmmmmmmmm/./hhhhhhhhhh/......llllllll/./..llllllllll/mmmmmmm...mmm",
+	".....hhhh/....hplllm/..hhllllllmm/.pllllllllmmm/.mmmmmmmddddm/./hhhhhllllm/......llllmmmd/./..llllmmmmmd/mmmmmmmd..mmm",
 	# 暴雨倾盆 · 雨云
-	".....ssss/....shhhhs/..sshhsssss/.shhssssssss/hhsssssssssss/sssssssssssss/.ddddddddddd/...l...l...l/..hl..hl..hl/.hm..hm..hm/....l...l...l/...hl..hl..hl/..hm..hm..hm",
+	".....aaas/....ahhhhs/..aahhssssn/.ahhsssssssn/hhssssssnsssn/ssssssnnnnnnn/.nnnnnnnnnnn/...l...l...l/..hl..hl..hl/.hm..hm..hm/....l...l...l/...hl..hl..hl/..md..md..md",
 	# 魔法禁区 · 封印
-	"....rrrrrr/..rrr....rrr/.rr...l...rrr/.r...hlm.rr.r/rr..hlmmrr..rr/r..hlmmrrlm..r/r...lmrrlm...r/r....rrlm....r/r...rrlm.....r/rr.rr.m.....rr/.rrr........r/.rr........rr/..rrr....rrr/....rrrrrr",
+	"....oorrrr/..orr....rrr/.or...p...rre/.r...hpl.rr.e/or..hplmrr..re/r..hplmrrlm..e/r...lmrrlm...e/r....rrlm....e/r...rrlm.....e/rr.rr.m.....ee/.rrr........e/.rr........ee/..rrr....eee/....eeeeee",
 	# 圣光普照 · 太阳
-	"......yy/.y....yy....y/..y........y/...y.hhhh.y/....hyyyyl/...hyyyyyyl/yy.hyyhhyyl.yy/yy.hyyhhyyl.yy/...hyyyyyyl/....lyyyyl/...y.llll.y/..y........y/.y....yy....y/......yy",
+	"......hy/.h....yy....h/..y........y/...y.hhhh.y/....hyyyyl/...hyyhhhyl/hy.hyyhhyyg.yy/yy.hyyhyyyg.yg/...hyyyyyyg/....lyyyyg/...y.gggg.y/..y........y/.y....yy....y/......yg",
 	# 护甲崩坏 · 碎盾
-	".....hs..ss/..hhhs..ssss/hhlls..llllss/hlllm..llllms/hllm....llmms/hlmmrrr..mmms/hmmmmmrr..mms/.hmmmrr..mms/.hmmrr..mmms/..hmr..mmms/...s..mmms/.....ddds/......ds",
+	".....hs..as/..hhhs..llss/hhlls..lllmss/hlllm..lllmns/hllm....lmmns/hlmmrrr..mmns/hmmmmorr..mns/.hmmdrr..mns/.hmmrr..mmns/..hmr..mmns/...n..mmds/.....dddn/......nn",
 	# 战意高昂 · 火焰
-	".......h/......hl/.....hhlm/.....hllm..l/...l.hlllm.ll/..llmllhllllm/.hllmlhhlmlmm/.hlllhyyhllmm/hlllhyyyyhlmm/hlllhyyhyhlmm/.lllhhhhhhmm/.mmllhhhhmmm/...mmmmmmm",
+	".......h/......ho/.....hoym/.....loym..o/...o.oyyym.oo/..olmyyyoloom/.hoyyyhhyommm/.oyyyhhhyylmm/hoyyhhhhhyomm/hoyyyhhhyylmm/.loyyyyyoomm/.mmlooyyoomm/...mmmmmmd",
 	# 城防加固 · 城门
-	"ss..ss..ss..ss/hh..hh..hh..hh/hsssssssssssss/ssssssssssssss/.gggggggggggg/.slssssssssls/.sssshhhhssss/.ssshgggghsss/.sssgwggwgsss/.sssgwggwgsss/.sssggyyggsss/.sssgwggwgsss/hsssgwggwgsssh",
+	"ha..ha..ha..ha/as..as..as..as/hssssssnsssssn/nnnnsnnnnnsnnn/.yygyyygyyygg/.slnssnsssnss/.assahhhhasns/.ssslyyyylsss/.ashywggwyass/.snhgwggwgsns/.assggyyggsas/.sssgwggwgssn/hssngwggwgnssn",
 	# 孤军奋战 · 独行者
-	".....yyyy/....yggggg/....gddddg/....gyhhyd/.....gggg..h/..rrrrgggr.h/.rrrsyyyys.h/rrr.sggggs.h/rr..sggggs.g/r..rrwwwwgyyy/..rrrsggs..g/.rr..s..s/....ss..ss/...www..www",
+	".....hyyy/....yggggg/....gkkkkg/....gyhhyg/.....gggg..h/..rrrrgggr.a/.roosyyyys.a/ror.sggggs.s/rr..aggggs.n/e..rewkkwgyyy/..rrrsggs..g/.re..s..s/....sn..sn/...gww..gww",
 	# 重整旗鼓 · 双向环箭
-	"...hllll..l/..hmmmmmlll/.lm....llll/lm......lll/lm.....llll/md/dd........dm/llll.....dm/lll......dm/llll....dm/lllmmmmmd/l..ddddd",
+	"...hllll..h/..hlmmmmlll/.lm....lllm/lm......lmm/lm.....mmmd/md/dd........lm/lllm.....lm/lmm......lm/lmmm....lm/lmmmddmmdm/m..ddddd",
 	# 紧急补给 · 双箱
-	".....hyyyyg/....hyyyygg/...hyyyyggg/...gwwywwgg/hyyyyyygwwg/yyyyygggwwg/gwwywwggggg/gwwywwgg/gwwywwgg/gggygggg/wwwwwww",
+	".....hyyyyg/....hyyyggg/...hyyyyggg/...gwwywwgg/hhyhhyygwwg/hyyyygggkwg/gyygygggggg/gwwywwkg/gwgygwkg/gggygggg/wwwwwwww",
 	# 粮草充足 · 麦穗
-	".....h/....hyl/.h..lym..h/.yl..m..ly/.myl.m.lym/..mylmlym/h..dmmmd..h/yl...m...ly/.yl..m..ly/..yl.m.ly/...mmmmm/.....m/.....d",
+	".....h/....hyl/.h..lym..h/.hy..m..hy/.myg.m.hyg/..mygmlyg/h..gmmmg..h/hy...m...hy/.yg..m..hy/..yg.m.ly/...ggmgg/.....m/.....d",
 	# 弃旧迎新 · 旋转卡片
-	"...hhhhh/...hlmmh..y/...hlmmh.yyy/h..hdddh..y/l..hhhhh..g/m.........g/d..hhhhh..g/y..hbbbh..g/yy.hbbbh/..ghsssh/...hhhhh",
+	"...hhhhh/...hlmmh..y/...hlmmh.yhy/h..hdddh..y/l..hhhhh..g/m.........g/d..hhhhh..g/y..habsh..g/yy.hbbbh/..ghsssh/...ggggg",
 	# 战场回收 · 箱与向上箭头
-	".....h/....hlm/...hllmm/..hlllmmm/....llm/....llm/gg..lld..gg/gyyyyyyyyyg/gwwwwywwwwg/gwwwwywwwwg/gggggyggggg/wwwwwwwwwww",
+	".....h/....hlm/...hllmm/..hlllmmm/....llm/....lmd/yg..lmd..yg/hyyyyyyyyyg/gwwgyyygwwg/ggwgwgwgwgg/gygggygggyg/wwwwwwwwwww",
 	# 情报公开 · 眼睛
-	"......h/..h...l...h/...l.....l/....lllll/..lhhhhhhhm/.lhhhbbbhhhm/lhhhbbddbhhhm/.mhhbbddbhhm/..mhhbbbhhm/....mmmmm/......d",
+	"......h/..h...l...h/...l.....l/....lllll/..lhhhhhhhm/.lhhhabbhhhm/lhhhbhkkbhhhm/.mhhbbkkbhhm/..mhhbbbhhm/....mmmmm/......d",
 	# 资源互换 · 双色箭头
-	"........b/........bb/hbbbbbbbbbb/bbbbbbbbbbbb/........bbb/........bb/........b/...r/..rr/.rrrrrrrrrrh/rrrrrrrrrrrr/.rrr/..rr/...r",
+	"........a/........aa/haaaaaaaaab/hbbbbbbbbbbb/........bbb/........bn/........n/...h/..ho/.hooooooooor/rrrrrrrrrrre/.rer/..er/...e",
 	# 精兵征召 · 金星头盔
-	".....y/....yyy/..yyyyyyy/....ygy/...y...y/..hssssss/...sshhss/.hssssssss/hssssssssss/ssggyyyygss/ss..ggg..ss/ss...g...ss/.s...g...s"
+	".....h/....hyy/..hyyyyyg/....ygy/...y...g/..hassssn/...sahhss/.haasssssn/hsssslssssn/ssyyhyyygsn/sn..ggg..sn/sn...g...sn/.n...g...n"
 ]
 const FIXED := {
-	"h":Color("#fff9db"),"y":Color("#ffcf50"),"g":Color("#c67a32"),"w":Color("#734138"),
-	"s":Color("#91b4d9"),"b":Color("#439cfa"),"r":Color("#ef4655"),"o":Color("#ff9235")
+	"h":Color("#fff9db"),"y":Color("#ffcf58"),"g":Color("#bf7335"),"w":Color("#774338"),
+	"s":Color("#91b4d9"),"b":Color("#439cfa"),"r":Color("#f34956"),"o":Color("#ff9235"),
+	"a":Color("#d2e9ff"),"n":Color("#496488"),"k":Color("#372238"),"e":Color("#9c314a")
 }
+const INK := Color("#0a0b20")
+static var _patterns := {}
 
 var kind := 0
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
 
 static func place(parent: Node, id: int, center: Vector2, pixel: int):
 	var emblem = new()
@@ -104,24 +111,65 @@ static func place(parent: Node, id: int, center: Vector2, pixel: int):
 	return emblem
 
 func _draw() -> void:
-	var tint: Color = TINTS[kind]
+	draw_pattern(ART[kind],TINTS[kind])
+
+
+func draw_pattern(art: String, tint: Color) -> void:
+	# 图鉴、主菜单和战场共享纹样。固定逻辑尺寸，放大的军令用半格描边。
+	var key := art+tint.to_html()
+	if not _patterns.has(key):
+		_patterns[key] = pixel_texture(art,tint)
+	var texture: Texture2D = _patterns[key]
+	var extent := texture.get_size()*0.5
+	draw_texture_rect(texture,Rect2(-(extent*0.5).floor(),extent),false)
+
+
+static func pixel_texture(art: String, tint: Color, small := false) -> Texture2D:
 	var palette := FIXED.duplicate()
-	palette["l"] = tint.lightened(0.35)
-	palette["m"] = tint
-	palette["d"] = tint.darkened(0.46)
-	var rows: PackedStringArray = ART[kind].split("/")
+	palette.merge({"p":tint.lightened(0.74),"l":tint.lightened(0.35),"m":tint,
+		"d":tint.lerp(INK,0.36),"v":tint.lerp(INK,0.63)})
+	var rows := art.split("/")
 	var width := 0
 	for row in rows:
 		width = maxi(width,row.length())
-	var origin := Vector2(-floori(width*0.5),-floori(rows.size()*0.5))
-	for outline in [true,false]:
-		for y in rows.size():
-			for x in rows[y].length():
-				var key := rows[y][x]
-				if key == ".":
-					continue
-				var tile := Rect2(origin+Vector2(x,y),Vector2.ONE)
-				if outline:
-					draw_rect(tile.grow(1),Color("#0e0b20"))
-				else:
-					draw_rect(tile,palette[key])
+	var extent := Vector2i(16,16) if small else Vector2i(width+2,rows.size()+2)
+	var offset := (extent-Vector2i(width,rows.size()))/2
+	var step := 1 if small else 2
+	var image := Image.create(extent.x*step,extent.y*step,false,Image.FORMAT_RGBA8)
+	for y in rows.size():
+		for x in rows[y].length():
+			var key := rows[y][x]
+			if key == ".":
+				continue
+			var origin := (Vector2i(x,y)+offset)*step
+			image.fill_rect(Rect2i(origin,Vector2i.ONE*step).grow(1),INK)
+	# 从左上方打光。只在材质边缘画亮边，保留内部大片纯色。
+	for y in rows.size():
+		var above := rows[y-1] if y else ""
+		var below := rows[y+1] if y+1 < rows.size() else ""
+		for x in rows[y].length():
+			var key := rows[y][x]
+			if key == ".":
+				continue
+			var origin := (Vector2i(x,y)+offset)*step
+			var color: Color = palette[key]
+			var top := x >= above.length() or above[x] == "."
+			var left := x == 0 or rows[y][x-1] == "."
+			var right := x+1 >= rows[y].length() or rows[y][x+1] == "."
+			var bottom := x >= below.length() or below[x] == "."
+			var sun := 0.12 - (0.10*x/width + 0.17*y/rows.size())
+			color = color.lerp(Color.WHITE,sun) if sun>0 else color.lerp(INK,-sun)
+			if small:
+				if bottom and not top:
+					color = color.lerp(INK,0.18)
+				elif top or left:
+					color = color.lightened(0.10)
+				image.set_pixelv(origin,color)
+				continue
+			var rim := color.lightened(0.35)
+			var shade := color.lerp(INK,0.32)
+			image.set_pixelv(origin,rim if top or left else color)
+			image.set_pixelv(origin+Vector2i.RIGHT,rim if top else (shade if right else color))
+			image.set_pixelv(origin+Vector2i.DOWN,shade if bottom else (rim if left else color))
+			image.set_pixelv(origin+Vector2i.ONE,shade if bottom or right else color)
+	return ImageTexture.create_from_image(image)

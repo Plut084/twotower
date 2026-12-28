@@ -39,11 +39,13 @@ func _draw() -> void:
 		block(6,26,32,2,Color("#090b283a"))
 		block(9,25,26,4,Color("#090b286a"))
 	elif crest:
-		var accent: Color = TEAM_COLOR[team]
-		diamond(22,16,17,13,Color("#11152c28"))
-		diamond(22,16,15,11,Color(accent,0.09))
-		diamond(22,16,14,10,Color("#13132c55"))
-		draw_texture_rect(crest, Rect2(10, 7, 24, 18), false, Color(1, 1, 1, 0.95 if hovered else 0.72))
+		diamond(22,16,16,12,Color("#13132c40"))
+		var opacity := 0.95 if hovered else 0.54
+		var emblem := Rect2(10,7,24,18)
+		if crest == preload("res://assets/textures/blue_crest.png") or crest == preload("res://assets/textures/red_crest.png"):
+			draw_crest(team,emblem,opacity)
+		else:
+			draw_texture_rect(crest,emblem,false,Color(1,1,1,opacity))
 	if available:
 		draw_rect(Rect2(2,2,40,31), TEAM_COLOR[team].lightened(0.42), false, 1)
 	if hovered:

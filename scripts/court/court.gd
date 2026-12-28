@@ -3,13 +3,16 @@ extends Node
 const GAME = preload("res://scenes/front.tscn")
 const TRAINING = preload("res://scenes/training.tscn")
 const Frame = preload("res://scripts/court/court_frame.gd")
+const Cinematic = preload("res://scripts/presentation/cinematic.gd")
 const GOLD := Color("#ffdc93")
 const PAPER := Color("#fff0ce")
 const MUTED := Color("#c4c1d2")
 const BLUE := Color("#90ddff")
+const RED := Color("#ffa18d")
 const SPEEDS := [0.6,0.8,1.2]
-const PREFS := "user://court.cfg"
+var prefs_path := "user://court.cfg"
 @onready var page = $Menus/Page
+@onready var menu_music = $MenuMusic
 var game
 var link = preload("res://scripts/court/duel.gd").new()
 var screen := ""
@@ -18,12 +21,13 @@ var speed := 1
 var fullscreen := false
 var hints := true
 var font := SystemFont.new()
-var title_font := SystemFont.new()
+var bold := SystemFont.new()
 var rules
 var tactics
 var handover_minimum: int
 var pass_points: int
 var transition: Tween
+var intro: Cinematic
 
 var _card_catalog := preload("res://scripts/court/card_catalog.gd").new(self)
 var _match_catalog
@@ -33,9 +37,9 @@ var _court_pages := preload("res://scripts/court/court_pages.gd").new(self)
 func _ready() -> void:
 	link.name = "Duel"
 	add_child(link)
-	font.font_names = PackedStringArray(["Microsoft YaHei UI","Noto Sans CJK SC","sans-serif"])
-	title_font.font_names = PackedStringArray(["STZhongsong","SimSun","Noto Serif CJK SC","serif"])
-	title_font.font_weight = 900
+	font.font_names = PackedStringArray(["Microsoft YaHei UI","Noto Sans CJK SC","PingFang SC","sans-serif"])
+	bold.font_names = font.font_names
+	bold.font_weight = 700
 
 	var model = GAME.instantiate()
 	rules = model.rules
@@ -45,10 +49,11 @@ func _ready() -> void:
 	_card_catalog.load_cards(model)
 	model.free()
 	var cfg := ConfigFile.new()
-	if cfg.load(PREFS) == OK:
+	if cfg.load(prefs_path) == OK:
 		speed = clampi(cfg.get_value("game","speed",1),0,2)
 		hints = cfg.get_value("game","hints",true)
 		fullscreen = cfg.get_value("game","fullscreen",false)
+		menu_music.volume_percent = int(cfg.get_value("audio","music_volume",100))
 		if fullscreen:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	show_page("home")
@@ -56,6 +61,34 @@ func _ready() -> void:
 	if "--lan-host" in args or "--lan-join-local" in args:
 		show_page("online",false)
 		link.connect_room(0 if "--lan-host" in args else 1)
+	else:
+		play_opening()
+
+
+func play_opening() -> void:
+	if intro or screen != "home":
+		return
+	page.hide()
+	intro = Cinematic.new()
+	$Menus.add_child(intro)
+	intro.finished.connect(close_opening)
+	intro.play(Cinematic.Shot.OPENING)
+
+
+func close_opening() -> void:
+	var animate := not intro.playing
+	intro.hide()
+	intro.queue_free()
+	intro = null
+	page.show()
+	if animate:
+		var delay := 0.0
+		for item in page.get_children():
+			if item is Button:
+				var entry := item.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+				entry.tween_property(item,"position:y",item.position.y,0.22).from(item.position.y+14).set_delay(delay)
+				entry.tween_property(item,"modulate:a",1.0,0.2).from(0.0).set_delay(delay)
+				delay += 0.025
 
 
 func label(parent, value: String, rect: Rect2, px:=20, tint:=PAPER, align:=HORIZONTAL_ALIGNMENT_CENTER) -> Label:
@@ -66,11 +99,11 @@ func label(parent, value: String, rect: Rect2, px:=20, tint:=PAPER, align:=HORIZ
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.horizontal_alignment = align
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.add_theme_font_override("font",font)
+	l.add_theme_font_override("font",bold if px>=24 else font)
 	l.add_theme_font_size_override("font_size",px)
 	l.add_theme_color_override("font_color",tint)
 	l.add_theme_color_override("font_outline_color",Color("#100d20"))
-	l.add_theme_constant_override("outline_size",4)
+	l.add_theme_constant_override("outline_size",3 if px>=20 else 2)
 	parent.add_child(l)
 	return l
 
@@ -93,7 +126,9 @@ func button(value: String, rect: Rect2, callback: Callable, primary:=false, px:=
 	b.size = rect.size
 	b.accessibility_name = value
 	page.add_child(b)
-	label(b,value,Rect2(Vector2.ZERO,rect.size),px,GOLD if primary else PAPER)
+	var title := label(b,value,Rect2(0,-1,rect.size.x,rect.size.y),px,GOLD if primary else PAPER)
+	if primary:
+		title.add_theme_font_override("font",bold)
 	b.pressed.connect(callback)
 	return b
 
@@ -103,6 +138,8 @@ func nav(value: String, rect: Rect2, to: String, primary:=false):
 
 
 func show_page(next: String, animate:=true) -> void:
+	if intro:
+		close_opening()
 	if next == "cards" and screen not in ["cards","prepare"]:
 		catalog_origin = screen
 	if next == "home" and link.peer:
@@ -114,6 +151,7 @@ func show_page(next: String, animate:=true) -> void:
 	Engine.time_scale = SPEEDS[speed] if next == "battle" and not game.net else 1.0
 	$Menus.visible = next != "battle"
 	$Menus/Valley.visible = game == null
+	menu_music.set_active(game == null)
 	$Menus/Shade.visible = next != "home"
 	for child in page.get_children():
 		page.remove_child(child)
@@ -147,7 +185,7 @@ func start(training := false, online := false) -> void:
 	if training:
 		game.battle_requested.connect(start, CONNECT_DEFERRED)
 	else:
-		game.selected_deck = _card_catalog.counts.duplicate()
+		game.match_starting.connect(_prepare_deck)
 	if online:
 		game.net = link
 		game.local_team = link.team
@@ -158,6 +196,13 @@ func start(training := false, online := false) -> void:
 	_match_catalog = preload("res://scripts/court/card_catalog.gd").new(self)
 	_match_catalog.load_cards(game,true)
 	show_page("battle")
+
+
+func _prepare_deck() -> void:
+	game.selected_deck = _card_catalog.counts.duplicate()
+	# 「再来一局」复用战场和图鉴，开局时才切换到最新保存的卡组。
+	if _match_catalog:
+		_match_catalog.counts = game.selected_deck.duplicate()
 
 
 func drop_game() -> void:
@@ -206,22 +251,36 @@ func accept(which: String) -> void:
 		"leave":
 			drop_game()
 			show_page("home")
-		"quit": get_tree().quit()
+		"quit":
+			menu_music.stop()
+			# Let the audio thread release the stream before the engine shuts down.
+			await get_tree().create_timer(AudioServer.get_time_to_next_mix()).timeout
+			await get_tree().process_frame
+			get_tree().quit()
 
 
-func change_setting(i: int) -> void:
+func change_setting(i: int, value: int) -> void:
 	match i:
 		0:
-			fullscreen = not fullscreen
+			fullscreen = bool(value)
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
-		1: speed = (speed+1)%3
+		1: speed = value
 		2:
-			hints = not hints
+			hints = bool(value)
 			if game:
 				game.show_details = hints
+	show_page("settings",false)
+	page.get_node("Choice%d_%d" % [i,value]).grab_focus()
+	save_settings()
+
+
+func save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("game","speed",speed)
 	cfg.set_value("game","fullscreen",fullscreen)
 	cfg.set_value("game","hints",hints)
-	cfg.save(PREFS)
-	show_page("settings",false)
+	cfg.set_value("audio","music_volume",menu_music.volume_percent)
+	var saved := cfg.save(prefs_path)
+	var warning := page.get_node_or_null("SaveWarning")
+	if warning:
+		warning.visible = saved != OK

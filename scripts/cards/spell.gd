@@ -32,12 +32,57 @@ func attaches_to_enemy() -> bool:
 func supports_attachment() -> bool:
 	return attachment_action() >= 0
 
-func card_preview() -> String:
-	if effect == Effect.HOLY_SHIELD:
-		return "抵挡 1 次"
-	if effect == Effect.WIND:
-		return "位移 1 格"
-	return ["伤害", "整行伤害", "治疗", "冻结", "范围伤害", "群疗", "伤害"][effect] + " " + str(power)
+func card_range(compact := false) -> String:
+	match effect:
+		Effect.RAIN: return "敌方整行" if compact else "敌方整行（横向 3 格）"
+		Effect.THUNDER: return "敌军 2×2" if compact else "2×2 田字格内的敌军"
+		Effect.FIELD_AID: return "友军 2×2" if compact else "2×2 田字格内的受伤友军"
+		Effect.HEAL: return "受伤友军" if compact else "一名受伤友军"
+		Effect.HOLY_SHIELD: return "友军单体" if compact else "一名没有强化效果的友军"
+	return "敌军单体" if compact else "一名敌军"
+
+func catalog_value() -> String:
+	match effect:
+		Effect.HEAL, Effect.FIELD_AID: return "[heal]治疗 %d" % power
+		Effect.FROST: return "[frost]冻结 %d 阶段" % power
+		Effect.WIND: return "[shift]位移 1 格"
+		Effect.HOLY_SHIELD: return "[ward]圣盾 1 次"
+	return "[damage]伤害 %d" % power
+
+func card_preview(detailed := false) -> String:
+	if detailed:
+		return card_range(true) + "  " + primary_effect()
+	match effect:
+		Effect.RAIN: return "整行  [damage]%d" % power
+		Effect.THUNDER: return "2×2  [damage]%d" % power
+		Effect.FIELD_AID: return "2×2  [heal]%d" % power
+		Effect.HEAL: return "[heal]%d" % power
+		Effect.FROST: return "[frost]%d 阶段" % power
+		Effect.WIND: return "[shift]1 格"
+		Effect.HOLY_SHIELD: return "[ward]1 次"
+	return "[damage]%d" % power
+
+func primary_effect() -> String:
+	match effect:
+		Effect.RAIN, Effect.THUNDER: return "每名敌军受到 %d 点伤害" % power
+		Effect.FIELD_AID: return "每名受伤友军最多恢复 %d 点生命" % power
+		Effect.HEAL: return "治疗目标，恢复 %d 点生命" % power
+		Effect.FROST: return "冻结目标 %d 个行动阶段" % power
+		Effect.WIND: return "使目标向上或向下位移 1 格"
+		Effect.HOLY_SHIELD: return "为目标施加圣盾"
+	return "对目标造成 %d 点伤害" % power
+
+func card_condition() -> String:
+	match effect:
+		Effect.FIRE: return "伤害结算后解除目标的冻结"
+		Effect.HEAL: return "溢出的治疗量转为最多 5 点护盾"
+		Effect.FROST: return "冻结期间无法移动、攻击或反击"
+		Effect.THUNDER: return "有护盾值的敌军额外受到 2 点伤害"
+		Effect.SHATTER: return "目标已冻结时，伤害翻倍至 %d 点" % (power*2)
+		Effect.WIND: return "选中敌军后，再选上下相邻的空格"
+		Effect.HOLY_SHIELD: return "完全抵挡下一次伤害，随后消失"
+		Effect.FIELD_AID: return "溢出的治疗量不会转化为护盾"
+	return ""
 
 func summary() -> String:
 	if effect == Effect.HOLY_SHIELD:
@@ -50,19 +95,8 @@ func summary() -> String:
 		"田字格伤害 %d，有护盾值时 +2", "田字格治疗 %d", "基础伤害 %d，冻结时翻倍"][effect] % power
 
 func instruction() -> String:
-	if effect == Effect.HOLY_SHIELD:
-		return "为一名友军施加圣盾，完全抵挡下一次伤害"
-	if effect == Effect.WIND:
-		return "选中一名敌兵，再选择其正上方或正下方的相邻空格，将其移至该格"
-	return [
-		"对一名敌军造成 %d 点伤害，结算后解除其冻结",
-		"选择敌方一行，对行内每名敌军造成 %d 点伤害",
-		"为伤兵恢复 %d 点生命，溢出部分转为最多 5 点护盾",
-		"选中一名敌军，使其冻结 %d 个行动阶段",
-		"选择田字格范围，对四格内每名敌军各造成 %d 点伤害，目标有护盾值时伤害 +2",
-		"选择田字格范围，为四格内每名友军恢复最多 %d 点生命",
-		"选中一名敌军，造成 %d 点伤害，目标处于冻结时伤害翻倍"
-	][effect] % power
+	var condition := card_condition()
+	return primary_effect() if condition.is_empty() else primary_effect() + "\n" + condition
 
 func overflow_shield(unit, amount := -1, decay := false) -> int:
 	if effect != Effect.HEAL or not unit.can_heal():
