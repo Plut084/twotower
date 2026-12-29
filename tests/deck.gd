@@ -30,10 +30,12 @@ func run() -> void:
 	press_button(court,"开始对战")
 	check(court.screen == "street" and court.game.blue.hand.is_empty(),"进入西街时尚未发牌")
 	var game = court.game
-	var camera: Camera2D = game.get_node("FieldCamera")
+	var camera: Camera2D = court.street.camera
 	var gate: Vector2 = game.castles[0].global_position
-	var west: float = game.get_node("WestStreet").position.x
+	var west: float = court.street.street_x
 	check(camera.is_current() and camera.position.x == west and west < 0,"镜头从战场左侧西街开始")
+	check(court.street == game.west_street and camera.get_parent() == court.street,"西街场景管理镜头")
+	check(court.street.get_node("Scenery").visible and not game.hud.visible,"西街显示街景并隐藏战斗界面")
 	var middle := InputEventMouseButton.new()
 	middle.button_index = MOUSE_BUTTON_MIDDLE
 	middle.position = Vector2(800,320)
@@ -86,6 +88,7 @@ func run() -> void:
 	press_button(court,"前往战场")
 	await create_timer(0.85).timeout
 	check(court.screen == "battle" and court.game == game and camera.position.x == 0 and not paused,"镜头移动到原战场")
+	check(not court.street.get_node("Scenery").visible and game.hud.visible,"出战后隐藏街景并恢复战斗界面")
 	check(game.blue.starting_counts == selected and game.red.starting_counts == rules.counts(),"双方独立牌库")
 	check(game.blue.deck.size() == 11 and game.blue.hand.size() == 4,"开局发牌")
 	court.show_page("cards")

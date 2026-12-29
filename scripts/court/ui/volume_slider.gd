@@ -22,7 +22,7 @@ func _track(fill: Color, rim: Color) -> StyleBoxFlat:
 
 
 func _jewel(tint: Color) -> Texture2D:
-	const Emblem = preload("res://scripts/presentation/order_emblem.gd")
+	const Emblem = preload("res://scripts/presentation/hud/order_emblem.gd")
 	# A 12×12 stone plus the shared pixel rim retains the 28×28 grabber.
 	const STONE := ".....hy/....ylmg/...yllmmg/..yllpmmdg/.ylhpppmddg/hlppppmmmddg/ymlmmmmddvvg/.gmddmmddvg/..gddmdvvg/...gddvvg/....gdvg/.....gg"
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

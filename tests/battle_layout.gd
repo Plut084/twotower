@@ -91,6 +91,13 @@ func check_unit_hover(game) -> void:
 func run() -> void:
 	var game = preload("res://scenes/front.tscn").instantiate()
 	root.add_child(game)
+	check(game.players == [game.blue,game.red],"玩家编号按蓝方、红方排列")
+	check(game.slots.size() == 18,"两侧各有九个阵位")
+	for i in game.slots.size():
+		var slot = game.slots[i]
+		var expected := "Row%dCol%d" % [i%9/3+1,i%3+1]
+		check(slot.team == i/9 and slot.name == expected,"阵位 %d 的队伍和行列顺序" % i)
+	check(game.effects.get_parent() == game.magic.get_parent(),"物理和法术特效使用同一棋盘坐标系")
 	game.stage = game.Stage.PLAN
 	for kind in game.types.size():
 		game.mine.hand.assign([kind])

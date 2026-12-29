@@ -5,7 +5,7 @@ signal completed
 
 const Spell = preload("res://scripts/cards/spell.gd")
 const Icons = preload("res://scripts/presentation/effect_icons.gd")
-const Emblem = preload("res://scripts/presentation/order_emblem.gd")
+const Emblem = preload("res://scripts/presentation/hud/order_emblem.gd")
 const Effect = Spell.Effect
 const EMBLEMS := {
 	Effect.FIRE:"fire", Effect.RAIN:"volley", Effect.HEAL:"heal",

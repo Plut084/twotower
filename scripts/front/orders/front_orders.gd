@@ -77,7 +77,7 @@ static func description(id: int) -> String:
 
 const TINTS := [Color("#93dffa"), Color("#ffa98f"), Color("#ebc481")]
 
-var instant := preload("res://scripts/front/instant_orders.gd").new()
+var instant := preload("res://scripts/front/orders/instant_orders.gd").new()
 var prior_hand: Array[int] = []
 var flare := Node2D.new()
 var public_footer: Label
@@ -92,9 +92,9 @@ var consent: Button
 var decline: Button
 var proceed: Button
 var cards: Array[Panel] = []
-const Emblem = preload("res://scripts/presentation/order_emblem.gd")
+const Emblem = preload("res://scripts/presentation/hud/order_emblem.gd")
 var emblems: Array[Node2D] = []
-var history := preload("res://scripts/front/order_history.gd").new()
+var history := preload("res://scripts/front/orders/order_history.gd").new()
 var active_round := 0
 var seals: Array[Label] = []
 var heading: Label

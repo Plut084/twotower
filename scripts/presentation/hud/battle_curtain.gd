@@ -1,6 +1,6 @@
 extends "res://scripts/presentation/pixel_art.gd"
 
-const Standard = preload("res://scripts/presentation/war_standard.gd")
+const Standard = preload("res://scripts/presentation/cinematics/war_standard.gd")
 const BRASS := Color("#a35d40")
 const LIGHT := Color("#ffe8a9")
 const SHADOW := Color("#100e23")

@@ -1,8 +1,8 @@
 [gd_scene format=3 uid="uid://ccbllvasbs5iy"]
 
 [ext_resource type="Script" uid="uid://bjxswkie58qnc" path="res://scripts/battle/unit.gd" id="1"]
-[ext_resource type="Script" uid="uid://cecn8ko646vrq" path="res://scripts/presentation/body.gd" id="2"]
-[ext_resource type="Script" uid="uid://blo1lcgkomhns" path="res://scripts/presentation/soldier_motion.gd" id="3"]
+[ext_resource type="Script" uid="uid://cecn8ko646vrq" path="res://scripts/presentation/units/body.gd" id="2"]
+[ext_resource type="Script" uid="uid://blo1lcgkomhns" path="res://scripts/presentation/units/soldier_motion.gd" id="3"]
 [ext_resource type="Script" path="res://scripts/presentation/effect_text.gd" id="4"]
 
 [node name="Soldier" type="Node2D" unique_id=1563650295]

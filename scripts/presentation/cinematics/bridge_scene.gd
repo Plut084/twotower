@@ -1,11 +1,11 @@
 extends Node2D
 
-const Valley = preload("res://scripts/presentation/valley.gd")
-const Keep = preload("res://scripts/presentation/castle.gd")
-const Bridge = preload("res://scripts/presentation/stone_span.gd")
-const Body = preload("res://scripts/presentation/body.gd")
-const Guard = preload("res://scripts/presentation/standard_guard.gd")
-const Standard = preload("res://scripts/presentation/war_standard.gd")
+const Valley = preload("res://scripts/presentation/field/valley.gd")
+const Keep = preload("res://scripts/presentation/field/castle.gd")
+const Bridge = preload("res://scripts/presentation/cinematics/stone_span.gd")
+const Body = preload("res://scripts/presentation/units/body.gd")
+const Guard = preload("res://scripts/presentation/cinematics/standard_guard.gd")
+const Standard = preload("res://scripts/presentation/cinematics/war_standard.gd")
 const SUNRISE = preload("res://assets/cinematics/daybreak.png")
 const STORM = preload("res://assets/cinematics/storm.png")
 const FLOOR_Y := 260

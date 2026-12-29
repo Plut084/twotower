@@ -1,10 +1,10 @@
 extends Control
 
-const Body = preload("res://scripts/presentation/body.gd")
-const Motion = preload("res://scripts/presentation/soldier_motion.gd")
+const Body = preload("res://scripts/presentation/units/body.gd")
+const Motion = preload("res://scripts/presentation/units/soldier_motion.gd")
 const EffectText = preload("res://scripts/presentation/effect_text.gd")
 const Tactics = preload("res://scripts/cards/tactics.gd")
-const CommandFusion = preload("res://scripts/presentation/command_fusion.gd")
+const CommandFusion = preload("res://scripts/presentation/cards/command_fusion.gd")
 const SKY = preload("res://assets/textures/valley.png")
 const FLOOR := 136
 const LOOP := 3.2
@@ -13,7 +13,7 @@ const ABSORB := DROP + 0.74
 const EXAMPLE_SHIELD := 8
 
 # 只绘制战斗中的弹道和命中特效，不创建战场单位，也不结算伤害。
-class Strike extends "res://scripts/presentation/effects.gd":
+class Strike extends "res://scripts/presentation/field/effects.gd":
 	func _draw() -> void:
 		if progress < 0:
 			return

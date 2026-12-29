@@ -8,8 +8,8 @@ const EffectText = preload("res://scripts/presentation/effect_text.gd")
 var front: Controller
 var show_prompts := true
 
-const CourtFrame = preload("res://scripts/court/court_frame.gd")
-const Cinematic = preload("res://scripts/presentation/cinematic.gd")
+const CourtFrame = preload("res://scripts/court/ui/court_frame.gd")
+const Cinematic = preload("res://scripts/presentation/cinematics/cinematic.gd")
 const BLUE := Color("#90e3ff")
 const RED := Color("#ffae98")
 const GOLD := Color("#ffdc93")
@@ -73,7 +73,7 @@ func build_hud() -> void:
 	command = front.caption("",Rect2(24,583,200,35),20,front.PAPER)
 	hint = front.caption("",Rect2(59,622,68,29),15,BLUE)
 	var deck_button := front.make_button("", Rect2(30,618,98,35))
-	front.get_node("HUD").move_child(deck_button, hint.get_index())
+	front.hud.move_child(deck_button, hint.get_index())
 	deck_button.add_theme_stylebox_override("normal",front.button_style(Color("#12182f"),Color("#445270")))
 	deck_button.add_theme_stylebox_override("hover",front.button_style(Color("#243d60"),BLUE))
 	deck_button.accessibility_name = "卡牌一览"
@@ -91,7 +91,7 @@ func build_hud() -> void:
 
 
 func prompt(rect: Rect2, tint: Color) -> EffectText:
-	var line = EffectText.place(front.get_node("HUD"),rect,front._battle_hud.font,"",16,tint)
+	var line = EffectText.place(front.hud,rect,front._battle_hud.font,"",16,tint)
 	var panel := front.button_style(Color("#10132df5"),Color("#66546a"))
 	panel.set_corner_radius_all(6)
 	panel.corner_detail = 1
@@ -392,7 +392,7 @@ func refresh_ui() -> void:
 			front.advance.text = "等待对方" if front.stage != front.Stage.BATTLE else "结算中"
 	front.gauge.move_to(-front.balance if front.side == 0 else front.balance,front.side)
 	for card in front.cards:
-		front.get_node("HUD").remove_child(card)
+		front.hud.remove_child(card)
 		card.queue_free()
 	front.cards.clear()
 	for i in front.mine.hand.size():

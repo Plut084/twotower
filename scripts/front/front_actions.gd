@@ -3,10 +3,10 @@ extends Node
 const Controller = preload("res://scripts/front/front.gd")
 const Spell = preload("res://scripts/cards/spell.gd")
 const Tactics = preload("res://scripts/cards/tactics.gd")
-const CommandFusion = preload("res://scripts/presentation/command_fusion.gd")
-const SpellCast = preload("res://scripts/presentation/spell_cast.gd")
+const CommandFusion = preload("res://scripts/presentation/cards/command_fusion.gd")
+const SpellCast = preload("res://scripts/presentation/field/spell_cast.gd")
 
-const O = preload("res://scripts/front/front_orders.gd")
+const O = preload("res://scripts/front/orders/front_orders.gd")
 var front: Controller
 var card_origin := Vector2.ZERO
 
@@ -105,13 +105,13 @@ func play_card(index:int, cell, landing_cell = null) -> void:
 	clear_card_marker()
 	if action != Tactics.NONE:
 		var point: Vector2 = cell.to_global(Vector2(22,17))
-		front.get_node("PixelField/Effects").popup_action(point,action)
+		front.effects.popup_action(point,action)
 		if action == Tactics.JUDGMENT:
 			var loss: int = cell.unit.shield
 			cell.unit.strip_shields()
 			if loss > 0:
 				cell.unit.motion.hit()
-				front.get_node("PixelField/Effects").popup(point + Vector2(0,24),"−%d" % loss,Tactics.COLORS[action],"damage")
+				front.effects.popup(point + Vector2(0,24),"−%d" % loss,Tactics.COLORS[action],"damage")
 				await front.apply_damage({cell.unit:loss})
 		elif action == Tactics.DASH:
 			var current = cell
@@ -173,7 +173,7 @@ func break_shields_before_strike(attacker, defender) -> void:
 	if attacker.breaks_shield() and defender.shielded():
 		defender.strip_shields()
 		var point: Vector2 = defender.to_global(Vector2(0,-9))
-		front.get_node("PixelField/Effects").popup_action(point + Vector2(0,24),Tactics.SUNDER,"破盾")
+		front.effects.popup_action(point + Vector2(0,24),Tactics.SUNDER,"破盾")
 
 
 func order(origin, target) -> void:
@@ -192,7 +192,7 @@ func order(origin, target) -> void:
 		front.orders.consume(front.side,O.HEAL)
 		target.unit.hp += gain
 		target.unit.refresh()
-		front.get_node("PixelField/Effects").popup(target.unit.to_global(Vector2(0,-9)),"+%d" % gain,Color("#9effb9"),"heal")
+		front.effects.popup(target.unit.to_global(Vector2(0,-9)),"+%d" % gain,Color("#9effb9"),"heal")
 		await front.magic.completed
 		front.commit(Tactics.PRAYER_COST)
 		return
@@ -228,34 +228,34 @@ func order(origin, target) -> void:
 		front.spent_attack[unit] = true
 		if front.net:
 			front.net.cue.rpc_id(front.net.guest,"strike",front.slots.find(origin),front.slots.find(target),"攻城" if siege else "攻击",counter)
-		await front.get_node("PixelField/Effects").play(unit,defender,power,counter,damage.get(unit,0),attack_boon)
+		await front.effects.play(unit,defender,power,counter,damage.get(unit,0),attack_boon)
 		if not siege and defender.boon == Tactics.ICE_ARMOR:
 			defender.set_boon(Tactics.NONE)
 			unit.frozen = maxi(1,unit.frozen)
 			unit.frozen_during_attack = true
 			unit.refresh()
-			front.get_node("PixelField/Effects").popup_action(unit.to_global(Vector2(0,10)),Tactics.ICE_ARMOR,"冰甲冻结")
+			front.effects.popup_action(unit.to_global(Vector2(0,10)),Tactics.ICE_ARMOR,"冰甲冻结")
 		if not siege and unit.boon == Tactics.VOLLEY:
 			for other in front.splash_targets(target):
 				damage[other.unit] = front.tactics.volley_damage
 				var actual: int = other.unit.incoming(front.tactics.volley_damage)
 				other.unit.motion.hit(actual == 0)
-				front.get_node("PixelField/Effects").popup_action(other.unit.to_global(Vector2(0,-9)),Tactics.VOLLEY,"抵挡" if actual == 0 else "齐射 -%d" % actual)
+				front.effects.popup_action(other.unit.to_global(Vector2(0,-9)),Tactics.VOLLEY,"抵挡" if actual == 0 else "齐射 -%d" % actual)
 		if not siege and unit.boon == Tactics.ICE:
 			defender.frozen = maxi(defender.frozen,front.tactics.freeze_duration)
 			defender.refresh()
-			front.get_node("PixelField/Effects").popup_action(point+Vector2(0,30),Tactics.ICE,"冻结")
+			front.effects.popup_action(point+Vector2(0,30),Tactics.ICE,"冻结")
 		if not siege and unit.boon == Tactics.PIN:
 			defender.rooted = true
 			defender.refresh()
-			front.get_node("PixelField/Effects").popup_action(point+Vector2(0,24),Tactics.PIN,"定身")
+			front.effects.popup_action(point+Vector2(0,24),Tactics.PIN,"定身")
 		var thaw_target = defender if not siege and unit.boon == Tactics.FIRE else null
 		# 攻击触发类效果在出手时消耗，不检查是否破盾、溅射或击退成功。
 		if unit.boon in Tactics.ATTACK_BOONS:
 			unit.set_boon(Tactics.NONE)
 		await front.apply_damage(damage,false,thaw_target)
 		if sacrifice:
-			front.get_node("PixelField/Effects").popup(unit.to_global(Vector2(0,-9)),"−8",front.GOLD,"hp")
+			front.effects.popup(unit.to_global(Vector2(0,-9)),"−8",front.GOLD,"hp")
 			await front.apply_damage({unit:8},true)
 		if gust and target.unit and landing and not landing.unit:
 			await move_piece(target,landing,true)
@@ -279,14 +279,14 @@ func activate_lightning(unit, attack: bool) -> void:
 	var gain := front.lightning_gain(unit)
 	unit.trigger_lightning(attack,gain)
 	var text := "[shield]+%d" % gain if gain else "雷霆"
-	front.get_node("PixelField/Effects").popup_action(unit.to_global(Vector2(0,-32)),Tactics.LIGHTNING,text)
+	front.effects.popup_action(unit.to_global(Vector2(0,-32)),Tactics.LIGHTNING,text)
 
 
 func check_guard(cell) -> void:
 	if front._front_targeting.guarded(cell,cell.unit.team):
 		cell.unit.rooted = true
 		cell.unit.refresh()
-		front.get_node("PixelField/Effects").popup(cell.to_global(Vector2(0,-9)),"止步",front.GOLD,"root")
+		front.effects.popup(cell.to_global(Vector2(0,-9)),"止步",front.GOLD,"root")
 
 
 func move_piece(origin,target,forced := false) -> void:

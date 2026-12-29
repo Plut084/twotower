@@ -3,8 +3,8 @@ extends "res://scripts/presentation/pixel_art.gd"
 signal finished
 
 enum Shot { OPENING, VICTORY, DEFEAT }
-const BridgeScene = preload("res://scripts/presentation/bridge_scene.gd")
-const Mark = preload("res://scripts/presentation/title_mark.gd")
+const BridgeScene = preload("res://scripts/presentation/cinematics/bridge_scene.gd")
+const Mark = preload("res://scripts/presentation/cinematics/title_mark.gd")
 const NIGHT := Color("#0b0b1c")
 const SUN := Color("#ffdf83")
 const TITLE_TIME := 2.52

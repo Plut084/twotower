@@ -29,6 +29,7 @@ func run() -> void:
 	Engine.time_scale = 6
 	var game = preload("res://scenes/training.tscn").instantiate()
 	root.add_child(game)
+	check(not game.west_street.camera.enabled and not game.hud.has_node("WestGate"),"教学不启用西街镜头或城门入口")
 	var ui = game._training_overlay
 	var orders = game.orders
 	var lessons := []

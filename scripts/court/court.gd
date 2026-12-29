@@ -2,8 +2,8 @@ extends Node
 
 const GAME = preload("res://scenes/front.tscn")
 const TRAINING = preload("res://scenes/training.tscn")
-const Frame = preload("res://scripts/court/court_frame.gd")
-const Cinematic = preload("res://scripts/presentation/cinematic.gd")
+const Frame = preload("res://scripts/court/ui/court_frame.gd")
+const Cinematic = preload("res://scripts/presentation/cinematics/cinematic.gd")
 const GOLD := Color("#ffdc93")
 const PAPER := Color("#fff0ce")
 const MUTED := Color("#c4c1d2")
@@ -30,7 +30,7 @@ var transition: Tween
 var intro: Cinematic
 var street
 
-var _card_catalog := preload("res://scripts/court/card_catalog.gd").new(self)
+var _card_catalog := preload("res://scripts/court/catalog/card_catalog.gd").new(self)
 var _match_catalog
 var _court_pages := preload("res://scripts/court/court_pages.gd").new(self)
 
@@ -200,8 +200,9 @@ func start(training := false, online := false, from_street := false, retry_deck:
 	if not training:
 		game.match_starting.connect(_prepare_deck)
 		if not online:
-			street = preload("res://scripts/court/west_street.gd").new(self)
-	_match_catalog = preload("res://scripts/court/card_catalog.gd").new(self)
+			street = game.west_street
+			street.activate(self)
+	_match_catalog = preload("res://scripts/court/catalog/card_catalog.gd").new(self)
 	_match_catalog.load_cards(game,true)
 	show_page("street" if game.waiting_at_barracks else "battle")
 

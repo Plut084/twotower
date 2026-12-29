@@ -1,6 +1,6 @@
 extends RefCounted
 
-const Emblem = preload("res://scripts/presentation/order_emblem.gd")
+const Emblem = preload("res://scripts/presentation/hud/order_emblem.gd")
 
 # 每枚图标使用 14×14 的画心，外围留 1 像素描边。名称用于辅助朗读。
 const SWORD := [Color("#7fbde8"),

@@ -1,7 +1,7 @@
 @tool
 extends "res://scripts/presentation/pixel_art.gd"
 
-const Art = preload("res://scripts/presentation/soldier_art.gd")
+const Art = preload("res://scripts/presentation/units/soldier_art.gd")
 const LIGHT := Color("#fff3c9")
 const OUTLINE := Color("#100f28")
 

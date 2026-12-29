@@ -1,9 +1,9 @@
 [gd_scene format=3 uid="uid://cmdk5c1m67lwq"]
 
 [ext_resource type="Script" uid="uid://xcnrim8u8h3s" path="res://scripts/court/court.gd" id="1"]
-[ext_resource type="Script" uid="uid://s4gqorbstqpn" path="res://scripts/presentation/castle.gd" id="2"]
-[ext_resource type="Script" uid="uid://bcobkg8uj0tos" path="res://scripts/court/court_art.gd" id="3"]
-[ext_resource type="Script" uid="uid://dvssat3x27ws0" path="res://scripts/presentation/valley.gd" id="4"]
+[ext_resource type="Script" uid="uid://s4gqorbstqpn" path="res://scripts/presentation/field/castle.gd" id="2"]
+[ext_resource type="Script" uid="uid://bcobkg8uj0tos" path="res://scripts/court/ui/court_art.gd" id="3"]
+[ext_resource type="Script" uid="uid://dvssat3x27ws0" path="res://scripts/presentation/field/valley.gd" id="4"]
 [ext_resource type="AudioStream" uid="uid://d3h0sgj103so3" path="res://assets/audio/twin_keeps_at_dusk.ogg" id="5_music"]
 [ext_resource type="Script" uid="uid://cboggb63dto8j" path="res://scripts/court/menu_music.gd" id="6_music"]
 

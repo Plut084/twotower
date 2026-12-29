@@ -1,6 +1,6 @@
 extends SceneTree
 
-const O = preload("res://scripts/front/front_orders.gd")
+const O = preload("res://scripts/front/orders/front_orders.gd")
 const EffectText = preload("res://scripts/presentation/effect_text.gd")
 var game
 var orders

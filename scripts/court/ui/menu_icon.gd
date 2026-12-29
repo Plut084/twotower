@@ -1,4 +1,4 @@
-extends "res://scripts/presentation/order_emblem.gd"
+extends "res://scripts/presentation/hud/order_emblem.gd"
 
 const SWORDS := "h.............h/hls.........slh/.lhs.......shl/..shs.....shs/...shs...shs/....lhs.shl/.....ldshl/..h...shs...h/..gy.shsdl.yg/...gyhl.lhyg/...bgy...ygr/..bm.gy.yg.ro/.yb...g.g...ry/gg...........gg"
 const FLAGS := ".h...........h/gyg.........gyg/.yllmb...oorrg/.ymlhmb.rohroy/.gmhhhb.rhhhog/.gmbhbb.rrhrrg/.gbbmb...rrrwg/.g..db...wr..g/.g...........g/.g...........g/.y...........y/gyg.........gyg"

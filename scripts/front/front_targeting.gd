@@ -3,7 +3,7 @@ extends RefCounted
 const Controller = preload("res://scripts/front/front.gd")
 const Spell = preload("res://scripts/cards/spell.gd")
 
-const O = preload("res://scripts/front/front_orders.gd")
+const O = preload("res://scripts/front/orders/front_orders.gd")
 var front: Controller
 
 const RANGE := [Vector2i(1,1),Vector2i(1,2),Vector2i(1,1)]

@@ -27,7 +27,7 @@ func _ready() -> void:
 	multiplayer.server_disconnected.connect(failed)
 
 func lobby() -> void:
-	const Icon = preload("res://scripts/court/menu_icon.gd")
+	const Icon = preload("res://scripts/court/ui/menu_icon.gd")
 	court.frame(Rect2(204,92,872,536))
 	Icon.add_to(court.page,Icon.FLAGS,Vector2(276,156),3)
 	court.label(court.page,"局域网对战",Rect2(316,130,360,54),30,court.GOLD,HORIZONTAL_ALIGNMENT_LEFT)
@@ -412,7 +412,7 @@ func snapshot(state:Dictionary) -> void:
 		if cell.unit and (data.is_empty() or data.kind == cell.card_kind):
 			var delta:int = (0 if data.is_empty() else data.hp) - cell.unit.hp
 			if delta:
-				game.get_node("PixelField/Effects").popup(cell.unit.global_position,"%+d" % delta,game.GOLD if delta < 0 else Color("#9effb9"),"damage" if delta < 0 else "heal")
+				game.effects.popup(cell.unit.global_position,"%+d" % delta,game.GOLD if delta < 0 else Color("#9effb9"),"damage" if delta < 0 else "heal")
 		if data.is_empty():
 			game.remove_unit(cell)
 			continue
@@ -507,7 +507,7 @@ func cue(kind:String,index:int,dest:int,title:String,flag:bool,landing := -1) ->
 			var action: int = game.effect_of(dest)
 			if game.rules.is_spell(dest):
 				origin.unit.motion.imbue(game.Tactics.COLORS[action])
-			game.get_node("PixelField/Effects").popup_action(origin.to_global(Vector2(22,17)),action)
+			game.effects.popup_action(origin.to_global(Vector2(22,17)),action)
 		return
 	var target = game.slots[dest] if dest >= 0 else game.castles[1-game.side]
 	if not origin.unit:
@@ -520,7 +520,7 @@ func cue(kind:String,index:int,dest:int,title:String,flag:bool,landing := -1) ->
 		return
 	var defender = target.unit if dest >= 0 else target
 	if defender:
-		var fx = game.get_node("PixelField/Effects")
+		var fx = game.effects
 		var power: int = game.strike_power(origin.unit,target)
 		var back: int = game.counter_power(origin,target) if flag else 0
 		# 动作开始的快照仍带有护盾。先同步破盾表现，扣血仍由房主快照确认。

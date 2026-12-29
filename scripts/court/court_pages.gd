@@ -1,10 +1,10 @@
 extends RefCounted
 
 const Controller = preload("res://scripts/court/court.gd")
-const Mark = preload("res://scripts/presentation/title_mark.gd")
-const Icon = preload("res://scripts/court/menu_icon.gd")
-const VolumeSlider = preload("res://scripts/court/volume_slider.gd")
-const Emblem = preload("res://scripts/presentation/order_emblem.gd")
+const Mark = preload("res://scripts/presentation/cinematics/title_mark.gd")
+const Icon = preload("res://scripts/court/ui/menu_icon.gd")
+const VolumeSlider = preload("res://scripts/court/ui/volume_slider.gd")
+const Emblem = preload("res://scripts/presentation/hud/order_emblem.gd")
 const EffectText = preload("res://scripts/presentation/effect_text.gd")
 
 var court: Controller

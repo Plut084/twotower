@@ -1,25 +1,15 @@
 [gd_scene format=3 uid="uid://b6ad1b35o7pdt"]
 
-[ext_resource type="Script" uid="uid://s4gqorbstqpn" path="res://scripts/presentation/castle.gd" id="3"]
-[ext_resource type="Script" uid="uid://c8urdf4fq5wyb" path="res://scripts/battle/slot.gd" id="4"]
 [ext_resource type="Script" uid="uid://ddgjytp4rvjnx" path="res://scripts/cards/stats.gd" id="5"]
-[ext_resource type="Script" uid="uid://clvqoq76me5eo" path="res://scripts/presentation/effects.gd" id="6"]
-[ext_resource type="Script" uid="uid://dr7d4fm7r15r6" path="res://scripts/presentation/action_banner.gd" id="banner"]
-[ext_resource type="Texture2D" uid="uid://bsaqgki84tcq3" path="res://assets/textures/blue_crest.png" id="blue_crest"]
-[ext_resource type="Texture2D" uid="uid://bh8gg54mu6cm0" path="res://assets/textures/blue_tile.png" id="blue_tile"]
-[ext_resource type="Script" uid="uid://bd0wos17m3ctw" path="res://scripts/presentation/front_art.gd" id="field"]
+[ext_resource type="Script" uid="uid://dr7d4fm7r15r6" path="res://scripts/presentation/hud/action_banner.gd" id="banner"]
 [ext_resource type="Script" uid="uid://bpkvbq648byie" path="res://scripts/front/front.gd" id="game"]
-[ext_resource type="Script" uid="uid://cikthb60nedya" path="res://scripts/presentation/momentum.gd" id="gauge"]
-[ext_resource type="Script" uid="uid://bj4hmckp1og76" path="res://scripts/presentation/card_motion.gd" id="motion"]
+[ext_resource type="Script" uid="uid://cikthb60nedya" path="res://scripts/presentation/hud/momentum.gd" id="gauge"]
+[ext_resource type="Script" uid="uid://bj4hmckp1og76" path="res://scripts/presentation/cards/card_motion.gd" id="motion"]
 [ext_resource type="Script" uid="uid://c6al6aospfd10" path="res://scripts/cards/player.gd" id="player"]
-[ext_resource type="Texture2D" uid="uid://c52hpafglq8c2" path="res://assets/textures/red_crest.png" id="red_crest"]
-[ext_resource type="Texture2D" uid="uid://btcbs22fttxtb" path="res://assets/textures/red_tile.png" id="red_tile"]
 [ext_resource type="Resource" uid="uid://c7a3u2821xebr" path="res://resources/BattleRules.tres" id="rules"]
-[ext_resource type="Script" uid="uid://bh6kvgfnhxjp0" path="res://scripts/presentation/spell_fx.gd" id="spell_fx"]
-[ext_resource type="Script" uid="uid://dvssat3x27ws0" path="res://scripts/presentation/valley.gd" id="valley"]
-
-[ext_resource type="Texture2D" uid="uid://bhtorsv8hfgwp" path="res://assets/textures/west_valley.png" id="west_valley"]
-[ext_resource type="Texture2D" uid="uid://dejehmp76ifdq" path="res://assets/textures/west_street.png" id="west_street"]
+[ext_resource type="Script" uid="uid://dvssat3x27ws0" path="res://scripts/presentation/field/valley.gd" id="valley"]
+[ext_resource type="PackedScene" uid="uid://c5s8ejxtydxts" path="res://scenes/front/pixel_field.tscn" id="field"]
+[ext_resource type="PackedScene" uid="uid://bl8xpsmwmdu5v" path="res://scenes/front/west_street.tscn" id="street"]
 
 [sub_resource type="Resource" id="stats0"]
 script = ExtResource("5")
@@ -41,10 +31,12 @@ archer = SubResource("stats1")
 spearman = SubResource("stats2")
 rules = ExtResource("rules")
 
-[node name="BluePlayer" type="Node" parent="." unique_id=11263378]
+[node name="Players" type="Node" parent="."]
+
+[node name="BluePlayer" type="Node" parent="Players" unique_id=11263378]
 script = ExtResource("player")
 
-[node name="RedPlayer" type="Node" parent="." unique_id=1810084237]
+[node name="RedPlayer" type="Node" parent="Players" unique_id=1810084237]
 script = ExtResource("player")
 
 [node name="Landscape" type="Node2D" parent="." unique_id=453222564]
@@ -53,170 +45,9 @@ scale = Vector2(2, 2)
 script = ExtResource("valley")
 battlefield = true
 
-[node name="WestValley" type="Sprite2D" parent="."]
-visible = false
-position = Vector2(-928, 0)
-texture = ExtResource("west_valley")
-centered = false
+[node name="PixelField" parent="." unique_id=1647929072 instance=ExtResource("field")]
 
-[node name="FieldCamera" type="Camera2D" parent="."]
-process_mode = 3
-anchor_mode = 0
-enabled = false
-
-[node name="PixelField" type="Node2D" parent="." unique_id=1647929072]
-texture_filter = 1
-scale = Vector2(2, 2)
-script = ExtResource("field")
-
-[node name="BlueCastle" type="Node2D" parent="PixelField" unique_id=485371631]
-position = Vector2(86, 0)
-script = ExtResource("3")
-max_hp = 40
-
-[node name="BlueFormation" type="Node2D" parent="PixelField" unique_id=1360134904]
-position = Vector2(178, 130)
-
-[node name="Row1Col1" type="Node2D" parent="PixelField/BlueFormation" unique_id=2025010756]
-script = ExtResource("4")
-slab = ExtResource("blue_tile")
-crest = ExtResource("blue_crest")
-
-[node name="Row1Col2" type="Node2D" parent="PixelField/BlueFormation" unique_id=1921087914]
-position = Vector2(48, 0)
-script = ExtResource("4")
-slab = ExtResource("blue_tile")
-crest = ExtResource("blue_crest")
-
-[node name="Row1Col3" type="Node2D" parent="PixelField/BlueFormation" unique_id=1132164023]
-position = Vector2(96, 0)
-script = ExtResource("4")
-slab = ExtResource("blue_tile")
-crest = ExtResource("blue_crest")
-
-[node name="Row2Col1" type="Node2D" parent="PixelField/BlueFormation" unique_id=939239325]
-position = Vector2(0, 42)
-script = ExtResource("4")
-slab = ExtResource("blue_tile")
-crest = ExtResource("blue_crest")
-
-[node name="Row2Col2" type="Node2D" parent="PixelField/BlueFormation" unique_id=584226089]
-position = Vector2(48, 42)
-script = ExtResource("4")
-slab = ExtResource("blue_tile")
-crest = ExtResource("blue_crest")
-
-[node name="Row2Col3" type="Node2D" parent="PixelField/BlueFormation" unique_id=1593573076]
-position = Vector2(96, 42)
-script = ExtResource("4")
-slab = ExtResource("blue_tile")
-crest = ExtResource("blue_crest")
-
-[node name="Row3Col1" type="Node2D" parent="PixelField/BlueFormation" unique_id=644925345]
-position = Vector2(0, 84)
-script = ExtResource("4")
-slab = ExtResource("blue_tile")
-crest = ExtResource("blue_crest")
-
-[node name="Row3Col2" type="Node2D" parent="PixelField/BlueFormation" unique_id=1517832560]
-position = Vector2(48, 84)
-script = ExtResource("4")
-slab = ExtResource("blue_tile")
-crest = ExtResource("blue_crest")
-
-[node name="Row3Col3" type="Node2D" parent="PixelField/BlueFormation" unique_id=735655744]
-position = Vector2(96, 84)
-script = ExtResource("4")
-slab = ExtResource("blue_tile")
-crest = ExtResource("blue_crest")
-
-[node name="RedCastle" type="Node2D" parent="PixelField" unique_id=716616004]
-position = Vector2(554, 0)
-script = ExtResource("3")
-team = 1
-max_hp = 40
-
-[node name="RedFormation" type="Node2D" parent="PixelField" unique_id=741240363]
-position = Vector2(322, 130)
-
-[node name="Row1Col1" type="Node2D" parent="PixelField/RedFormation" unique_id=1019908564]
-script = ExtResource("4")
-team = 1
-slab = ExtResource("red_tile")
-crest = ExtResource("red_crest")
-
-[node name="Row1Col2" type="Node2D" parent="PixelField/RedFormation" unique_id=1462246366]
-position = Vector2(48, 0)
-script = ExtResource("4")
-team = 1
-slab = ExtResource("red_tile")
-crest = ExtResource("red_crest")
-
-[node name="Row1Col3" type="Node2D" parent="PixelField/RedFormation" unique_id=129547486]
-position = Vector2(96, 0)
-script = ExtResource("4")
-team = 1
-slab = ExtResource("red_tile")
-crest = ExtResource("red_crest")
-
-[node name="Row2Col1" type="Node2D" parent="PixelField/RedFormation" unique_id=1432327378]
-position = Vector2(0, 42)
-script = ExtResource("4")
-team = 1
-slab = ExtResource("red_tile")
-crest = ExtResource("red_crest")
-
-[node name="Row2Col2" type="Node2D" parent="PixelField/RedFormation" unique_id=1269261759]
-position = Vector2(48, 42)
-script = ExtResource("4")
-team = 1
-slab = ExtResource("red_tile")
-crest = ExtResource("red_crest")
-
-[node name="Row2Col3" type="Node2D" parent="PixelField/RedFormation" unique_id=502475420]
-position = Vector2(96, 42)
-script = ExtResource("4")
-team = 1
-slab = ExtResource("red_tile")
-crest = ExtResource("red_crest")
-
-[node name="Row3Col1" type="Node2D" parent="PixelField/RedFormation" unique_id=1928677372]
-position = Vector2(0, 84)
-script = ExtResource("4")
-team = 1
-slab = ExtResource("red_tile")
-crest = ExtResource("red_crest")
-
-[node name="Row3Col2" type="Node2D" parent="PixelField/RedFormation" unique_id=2125539874]
-position = Vector2(48, 84)
-script = ExtResource("4")
-team = 1
-slab = ExtResource("red_tile")
-crest = ExtResource("red_crest")
-
-[node name="Row3Col3" type="Node2D" parent="PixelField/RedFormation" unique_id=659377975]
-position = Vector2(96, 84)
-script = ExtResource("4")
-team = 1
-slab = ExtResource("red_tile")
-crest = ExtResource("red_crest")
-
-[node name="Effects" type="Node2D" parent="PixelField" unique_id=149471561]
-script = ExtResource("6")
-
-[node name="SpellEffects" type="Node2D" parent="PixelField" unique_id=272263715]
-script = ExtResource("spell_fx")
-
-[node name="Indicators" type="Node2D" parent="PixelField" unique_id=2045518297]
-z_index = 2
-
-[node name="WestStreet" type="Sprite2D" parent="."]
-texture_filter = 1
-visible = false
-position = Vector2(-928, 0)
-scale = Vector2(2, 2)
-texture = ExtResource("west_street")
-centered = false
+[node name="WestStreet" parent="." instance=ExtResource("street")]
 
 [node name="HUD" type="CanvasLayer" parent="." unique_id=1320107023]
 

@@ -1,6 +1,6 @@
 extends SceneTree
 
-const Film = preload("res://scripts/presentation/cinematic.gd")
+const Film = preload("res://scripts/presentation/cinematics/cinematic.gd")
 const MENU_SETTLE := Film.MENU_FADE + 0.6
 var failures := 0
 

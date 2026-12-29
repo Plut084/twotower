@@ -1,22 +1,20 @@
-extends RefCounted
+extends Node2D
 
 const CREST := preload("res://assets/textures/blue_crest.png")
 const SLIDE_SECONDS := 0.62
 
 var court
 var game
-var camera: Camera2D
-var street_x: float
+@onready var camera: Camera2D = $FieldCamera
+@onready var street_x: float = $Scenery.position.x
 var sliding := false
 var dragging := false
 var drag_origin := 0.0
 
 
-func _init(controller) -> void:
+func activate(controller) -> void:
 	court = controller
 	game = court.game
-	camera = game.get_node("FieldCamera")
-	street_x = game.get_node("WestStreet").position.x
 	camera.enabled = true
 	camera.make_current()
 	move_camera(street_x if game.waiting_at_barracks else 0.0)
@@ -25,7 +23,7 @@ func _init(controller) -> void:
 	var gate := hotspot(Rect2(48,265,248,208),"暂回后街",visit)
 	gate.name = "WestGate"
 	gate.tooltip_text = "暂回后街，保留本局进度  ←"
-	var hud = game.get_node("HUD")
+	var hud = game.hud
 	hud.add_child(gate)
 	hud.move_child(gate,0)
 
@@ -40,17 +38,8 @@ func visit() -> void:
 
 
 func set_street_view(enabled: bool) -> void:
-	game.get_node("HUD").visible = not enabled
-	game.get_node("WestValley").visible = enabled
-	game.get_node("WestStreet").visible = enabled
-	game.get_node("Landscape").visible = not enabled
-	var field = game.get_node("PixelField")
-	field.street_view = enabled
-	field.queue_redraw()
-	for castle in game.castles:
-		castle.show_health = not enabled
-		castle.queue_redraw()
-		castle.process_mode = Node.PROCESS_MODE_ALWAYS if enabled else Node.PROCESS_MODE_INHERIT
+	$Scenery.visible = enabled
+	game.set_street_view(enabled)
 
 
 func move_camera(x: float) -> void:

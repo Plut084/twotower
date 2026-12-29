@@ -2,7 +2,7 @@
 
 [ext_resource type="PackedScene" uid="uid://b6ad1b35o7pdt" path="res://scenes/front.tscn" id="1"]
 [ext_resource type="Script" uid="uid://csnv1xvoh8hwb" path="res://scripts/training/training.gd" id="2"]
-[ext_resource type="Script" uid="uid://dsq8nek3q7jp2" path="res://scripts/court/court_frame.gd" id="3"]
+[ext_resource type="Script" uid="uid://dsq8nek3q7jp2" path="res://scripts/court/ui/court_frame.gd" id="3"]
 [ext_resource type="Shader" uid="uid://j417si4v1j84" path="res://shaders/training_focus.gdshader" id="4"]
 
 [sub_resource type="ShaderMaterial" id="FocusMaterial"]

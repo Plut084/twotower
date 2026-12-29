@@ -1,11 +1,11 @@
 extends RefCounted
 
-const Emblem = preload("res://scripts/presentation/order_emblem.gd")
+const Emblem = preload("res://scripts/presentation/hud/order_emblem.gd")
 const EffectText = preload("res://scripts/presentation/effect_text.gd")
 var ids: Array = []
 var front
 var orders
-const Frame = preload("res://scripts/court/court_frame.gd")
+const Frame = preload("res://scripts/court/ui/court_frame.gd")
 var slots: Array[Panel] = []
 var hover_card: Control
 var hovered := -1
@@ -16,7 +16,7 @@ const OWNERS := ["蓝方专属","红方专属","双方公共"]
 func build(battle, phase) -> void:
 	front = battle
 	orders = phase
-	var hud = front.get_node("HUD")
+	var hud = front.hud
 	for i in 3:
 		var slot := Panel.new()
 		slot.position = Vector2(CENTERS[i]-SLOT_SIZE.x/2,116)
@@ -92,7 +92,7 @@ func show_hover(i: int) -> void:
 	hover_card = make_card(i)
 	hover_card.position = Vector2(clampf(CENTERS[i]-130,16,1004),174)
 	hover_card.z_index = 15
-	front.get_node("HUD").add_child(hover_card)
+	front.hud.add_child(hover_card)
 
 func clear() -> void:
 	ids.clear()

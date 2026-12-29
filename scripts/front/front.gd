@@ -8,7 +8,6 @@ signal card_discarded(team: int, kind: int, point: Vector2)
 const Spell = preload("res://scripts/cards/spell.gd")
 const EffectText = preload("res://scripts/presentation/effect_text.gd")
 const Effect = Spell.Effect
-@onready var magic = $PixelField/SpellEffects
 const NAMES := ["剑士", "弓手", "枪兵"]
 const Stats = preload("res://scripts/cards/stats.gd")
 const UNIT = preload("res://scenes/unit.tscn")
@@ -18,6 +17,12 @@ const SLOT_RECT := Rect2(0, 0, 44, 36)
 @export var archer: Stats
 @export var spearman: Stats
 
+@onready var hud = $HUD
+@onready var west_street = $WestStreet
+@onready var effects = $PixelField/Effects
+@onready var magic = $PixelField/SpellEffects
+@onready var overlay = $PixelField/Indicators
+# 阵位编号用于联机同步。先蓝后红，各方按行排列。
 @onready var slots := $PixelField/BlueFormation.get_children() + $PixelField/RedFormation.get_children()
 @onready var castles := [$PixelField/BlueCastle, $PixelField/RedCastle]
 @onready var types := [swordsman, archer, spearman]
@@ -37,9 +42,9 @@ func can_input() -> bool:
 var selected_deck: Array = []
 var waiting_at_barracks := false
 
-@onready var blue = $BluePlayer
-@onready var red = $RedPlayer
-@onready var players := [$BluePlayer, $RedPlayer]
+@onready var blue = $Players/BluePlayer
+@onready var red = $Players/RedPlayer
+@onready var players := [blue, red]
 
 enum Stage { EXCHANGE, PLAN, BATTLE, END }
 var stage := Stage.EXCHANGE
@@ -70,7 +75,7 @@ const GOLD := Color("#dfb875")
 const Tactics = preload("res://scripts/cards/tactics.gd")
 @export_group("指令与附着")
 @export var tactics: Tactics = Tactics.new()
-const Orders = preload("res://scripts/front/front_orders.gd")
+const Orders = preload("res://scripts/front/orders/front_orders.gd")
 @export var orders_enabled := true
 @onready var orders := Orders.new()
 var dash_origin
@@ -89,7 +94,6 @@ var mark_progress := 0.0
 var handing_over := false
 
 @onready var gauge = $HUD/Momentum
-@onready var overlay = $PixelField/Indicators
 @onready var motion = $HUD/CardMotion
 var side := 0
 var balance := 2
@@ -122,6 +126,17 @@ func _ready() -> void:
 	build_hud()
 	if not waiting_at_barracks:
 		reset_match()
+
+
+func set_street_view(enabled: bool) -> void:
+	hud.visible = not enabled
+	$Landscape.visible = not enabled
+	$PixelField.street_view = enabled
+	$PixelField.queue_redraw()
+	for castle in castles:
+		castle.show_health = not enabled
+		castle.queue_redraw()
+		castle.process_mode = Node.PROCESS_MODE_ALWAYS if enabled else Node.PROCESS_MODE_INHERIT
 
 
 func coordinate(cell) -> String:
@@ -173,7 +188,7 @@ func begin_match() -> void:
 	gauge.reset(-balance,side)
 	motion.deal_delay = 0.5
 	if net and local_team == 1:
-		$HUD.add_child(preload("res://scripts/presentation/battle_curtain.gd").new())
+		$HUD.add_child(preload("res://scripts/presentation/hud/battle_curtain.gd").new())
 		return
 	for player in players:
 		player.draw_cards(mini(rules.opening_hand,rules.hand_limit))
@@ -181,7 +196,7 @@ func begin_match() -> void:
 	status.text = "选择要换掉的牌，或直接保留全部" if stage == Stage.EXCHANGE else "选择手牌或场上的蓝方士兵"
 	refresh_ui()
 	animate_draw(0)
-	$HUD.add_child(preload("res://scripts/presentation/battle_curtain.gd").new())
+	$HUD.add_child(preload("res://scripts/presentation/hud/battle_curtain.gd").new())
 
 
 func confirm() -> void:
@@ -697,7 +712,7 @@ func apply_damage(damage: Dictionary, direct_hp_loss := false, thaw_target = nul
 				target.frozen = 0
 				target.frozen_during_attack = false
 				if target.hp > 0:
-					$PixelField/Effects.popup(target.to_global(Vector2(0,16)),"解冻",GOLD,"frost")
+					effects.popup(target.to_global(Vector2(0,16)),"解冻",GOLD,"frost")
 			if target.hp == 0:
 				target.fall()
 				fallen.append(target.get_parent())
@@ -733,7 +748,7 @@ func cast_spell(kind: int, target) -> void:
 		match spell.effect:
 			Effect.HOLY_SHIELD:
 				unit.set_boon(Tactics.BLESS)
-				$PixelField/Effects.popup(point,"圣盾",Spell.TINTS[spell.effect],"ward")
+				effects.popup(point,"圣盾",Spell.TINTS[spell.effect],"ward")
 			Effect.HEAL, Effect.FIELD_AID:
 				if not spell.accepts(cell,side):
 					continue
@@ -744,17 +759,17 @@ func cast_spell(kind: int, target) -> void:
 				var label := "+%d" % amount
 				if gain > 0:
 					label += " [shield]+%d" % gain
-				$PixelField/Effects.popup(point, label, Spell.TINTS[spell.effect],"heal")
+				effects.popup(point, label, Spell.TINTS[spell.effect],"heal")
 			Effect.FROST:
 				unit.frozen = maxi(unit.frozen, spell.power)
 				unit.refresh()
-				$PixelField/Effects.popup(point, "冻结", Spell.TINTS[spell.effect],"frost")
+				effects.popup(point, "冻结", Spell.TINTS[spell.effect],"frost")
 			_:
 				var power := spell.damage_to(unit)
 				var actual: int = unit.incoming(power)
 				damage[unit] = power
 				var block_icon := "ward" if unit.boon == Tactics.BLESS else "shield"
-				$PixelField/Effects.popup(point,"抵挡" if actual == 0 else "-%d" % actual,Spell.TINTS[spell.effect],block_icon if actual == 0 else "damage")
+				effects.popup(point,"抵挡" if actual == 0 else "-%d" % actual,Spell.TINTS[spell.effect],block_icon if actual == 0 else "damage")
 	if priority:
 		orders.consume(side,Orders.HEAL)
 	if not damage.is_empty():

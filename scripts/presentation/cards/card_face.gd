@@ -1,8 +1,8 @@
 extends RefCounted
 
 const Spell = preload("res://scripts/cards/spell.gd")
-const SpellFX = preload("res://scripts/presentation/spell_fx.gd")
-const Body = preload("res://scripts/presentation/body.gd")
+const SpellFX = preload("res://scripts/presentation/field/spell_fx.gd")
+const Body = preload("res://scripts/presentation/units/body.gd")
 const EffectText = preload("res://scripts/presentation/effect_text.gd")
 const Icons = preload("res://scripts/presentation/effect_icons.gd")
 

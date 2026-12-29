@@ -1,6 +1,6 @@
 extends "res://scripts/presentation/pixel_art.gd"
 
-const Motion = preload("res://scripts/presentation/soldier_motion.gd")
+const Motion = preload("res://scripts/presentation/units/soldier_motion.gd")
 const Tactics = preload("res://scripts/cards/tactics.gd")
 const EffectText = preload("res://scripts/presentation/effect_text.gd")
 

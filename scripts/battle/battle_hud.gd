@@ -1,7 +1,7 @@
 extends RefCounted
 
 const Controller = preload("res://scripts/front/front.gd")
-const CardFace = preload("res://scripts/presentation/card_face.gd")
+const CardFace = preload("res://scripts/presentation/cards/card_face.gd")
 
 var battle: Controller
 
@@ -17,7 +17,7 @@ func _init(scene: Controller) -> void:
 
 
 func caption(value: String, rect: Rect2, font_size: int, color: Color, alignment := HORIZONTAL_ALIGNMENT_CENTER) -> Label:
-	return CardFace.caption(battle.get_node("HUD"),font,value,rect,font_size,color,alignment)
+	return CardFace.caption(battle.hud,font,value,rect,font_size,color,alignment)
 
 
 func make_button(value: String, rect: Rect2) -> Button:
@@ -38,7 +38,7 @@ func make_button(value: String, rect: Rect2) -> Button:
 	var focus_box := button_style(Color.TRANSPARENT, battle.PAPER)
 	focus_box.draw_center = false
 	button.add_theme_stylebox_override("focus", focus_box)
-	battle.get_node("HUD").add_child(button)
+	battle.hud.add_child(button)
 	return button
 
 
@@ -58,7 +58,7 @@ func add_card(i: int) -> void:
 func make_card_face(kind: int, marked := false, swapping := false) -> Panel:
 	var data = battle.types[kind]
 	var price := battle.orders.price(clampi(data.cost,1,5),battle.local_team,battle.direct_order(kind))
-	return CardFace.make(battle.get_node("HUD"),kind,data,battle.card_name(kind),price,
+	return CardFace.make(battle.hud,kind,data,battle.card_name(kind),price,
 		battle.local_team,font,cost_font,marked,swapping)
 
 

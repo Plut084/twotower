@@ -7,16 +7,16 @@ var court: Controller
 const Spell = preload("res://scripts/cards/spell.gd")
 const Tactics = preload("res://scripts/cards/tactics.gd")
 
-const Emblem = preload("res://scripts/presentation/order_emblem.gd")
-const Orders = preload("res://scripts/front/front_orders.gd")
-const Body = preload("res://scripts/presentation/body.gd")
+const Emblem = preload("res://scripts/presentation/hud/order_emblem.gd")
+const Orders = preload("res://scripts/front/orders/front_orders.gd")
+const Body = preload("res://scripts/presentation/units/body.gd")
 
-const Icon = preload("res://scripts/presentation/spell_fx.gd")
+const Icon = preload("res://scripts/presentation/field/spell_fx.gd")
 const EffectText = preload("res://scripts/presentation/effect_text.gd")
 const Icons = preload("res://scripts/presentation/effect_icons.gd")
-const ActionPreview = preload("res://scripts/court/action_preview.gd")
-const SpellPreview = preload("res://scripts/court/spell_preview.gd")
-const CardFace = preload("res://scripts/presentation/card_face.gd")
+const ActionPreview = preload("res://scripts/court/catalog/action_preview.gd")
+const SpellPreview = preload("res://scripts/court/catalog/spell_preview.gd")
+const CardFace = preload("res://scripts/presentation/cards/card_face.gd")
 
 const PAGE_SIZE := 12
 const DETAIL := Rect2(812,150,352,484)

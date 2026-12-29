@@ -1,4 +1,4 @@
-extends "res://scripts/presentation/body.gd"
+extends "res://scripts/presentation/units/body.gd"
 
 # Close-up sprites use the swordsman's palette, plume and shield at twice the resolution.
 const VISOR := [

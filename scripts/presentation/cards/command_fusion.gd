@@ -1,6 +1,6 @@
 extends "res://scripts/presentation/pixel_art.gd"
 
-const Body = preload("res://scripts/presentation/body.gd")
+const Body = preload("res://scripts/presentation/units/body.gd")
 const IVORY := Color("#fff7ce")
 const AFTERGLOW := 0.32
 
