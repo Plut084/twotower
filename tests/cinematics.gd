@@ -53,9 +53,14 @@ func run() -> void:
 	var court = preload("res://scenes/court.tscn").instantiate()
 	root.add_child(court)
 	check(court.intro.playing and not court.page.visible,"普通启动播放开场")
-	Engine.time_scale = 6.0
 	await click(Vector2(640,280))
-	check(court.intro and court.intro.waiting_for_start and not court.page.visible,"点击跳到标题等待画面")
+	await cancel()
+	await press_start(false)
+	await press_start(true)
+	check(court.screen == "home" and court.intro and court.intro.elapsed < Film.TITLE_TIME and not court.page.visible,"点击、Esc、键盘和手柄均不能跳过开场或触发菜单")
+	Engine.time_scale = 6.0
+	await create_timer(Film.TITLE_TIME+MENU_SETTLE).timeout
+	check(court.intro and court.intro.waiting_for_start and not court.page.visible,"开场播放完毕后等待新的输入")
 	var repeat := InputEventKey.new()
 	repeat.keycode = KEY_A
 	repeat.pressed = true
@@ -78,8 +83,7 @@ func run() -> void:
 	await click(Vector2(95,680))
 	check(court.screen == "home" and not court.intro and court.page.visible,"点击主菜单左下角不会重播开场")
 	court.play_opening()
-	await cancel()
-	check(court.screen == "home" and court.intro and court.intro.waiting_for_start,"开场时 Esc 只跳到标题")
+	await create_timer(Film.TITLE_TIME+0.1).timeout
 	await press_start(false)
 	await create_timer(MENU_SETTLE).timeout
 	check(not court.intro and court.page.visible,"普通字母键可进入菜单")
@@ -90,17 +94,10 @@ func run() -> void:
 	await press_start(true)
 	await create_timer(MENU_SETTLE).timeout
 	check(not court.intro and court.page.visible,"手柄按键可进入菜单")
-	court.play_opening()
-	await press_start(true)
-	check(court.intro and court.intro.waiting_for_start,"手柄可跳到标题")
-	await click(Vector2(640,280))
-	await create_timer(MENU_SETTLE).timeout
-	check(not court.intro and court.game == null,"手柄跳过后点击不会穿透")
 	court.start()
 	var g = court.game
 	var ending = g._front_hud.ending
-	await cancel()
-	check(court.screen == "battle" and not paused,"跳过对战入场不触发暂停")
+	check(court.screen == "battle" and not paused and g.get_node("HUD/SwordClash").visible,"开战时直接显示战场与双剑")
 	Engine.time_scale = 4.0
 	g.confirm()
 	g.deploy(g.slots[14],0,0)
@@ -129,7 +126,6 @@ func run() -> void:
 	check(court.screen == "home" and court.game == null and not court.intro,"返回主菜单不强制重播")
 	court.start(true)
 	g = court.game
-	await cancel()
 	g.briefing.hide()
 	g.castles[1].hp = 0
 	g.commit(1)
@@ -137,9 +133,9 @@ func run() -> void:
 	check(court.screen == "battle" and g.result_title.text == "演练完成","跳过演练结算不离开战场")
 	await click(Vector2(238,500))
 	check(court.game.scene_file_path == court.GAME.resource_path,"演练结束可进入正式对战")
-	await create_timer(court.menu_music.fade_seconds+0.25,true,false,true).timeout
+	await create_timer(court.TO_BATTLE_OUT+0.25,true,false,true).timeout
 	check(not court.menu_music.playing,"从演练转入正式对战时主菜单音乐保持关闭")
 	court.free()
-	await process_frame
+	await create_timer(0.25,true,false,true).timeout
 	print("Cinematic failures: ",failures)
 	quit(failures)

@@ -12,6 +12,8 @@ const Tactics = preload("res://scripts/cards/tactics.gd")
 ]
 
 @export_group("牌库")
+# 回合开始先播放运输，抵达后再增加战势图标，不预加在下轮战势中。
+@export var transport_enabled := false
 const SOLDIERS := 9
 const SPELLS := 6
 const DECK_FILE := "user://deck.cfg"
@@ -27,8 +29,9 @@ const AXEMAN = preload("res://resources/axeman.tres")
 
 const CAVALRY = preload("res://resources/cavalry.tres")
 const PRIEST = preload("res://resources/priest.tres")
-const EXTRA_TROOPS := [AXEMAN, CAVALRY, PRIEST]
-const EXTRA_NAMES := ["斧兵", "骑兵", "牧师"]
+const PORTER = preload("res://resources/porter.tres")
+const EXTRA_TROOPS := [AXEMAN, CAVALRY, PRIEST, PORTER]
+const EXTRA_NAMES := ["斧兵", "骑兵", "牧师", "辎重兵"]
 
 func troop_name(kind: int) -> String:
 	return EXTRA_NAMES[kind - 3 - spells.size()]
@@ -46,6 +49,9 @@ func ability(kind: int, detailed := false) -> String:
 			if detailed:
 				return "[move]奔袭 · 普通移动 1–2 格\n可转向，不能穿过其他士兵"
 			return "奔袭 · 普通移动 [move]1–2\n可转向，不可穿兵"
+		PORTER:
+			var ability := "运输 · 己方回合开始时获得 [momentum]1 战势" if transport_enabled else "不能主动攻击或反击"
+			return ability + "\n被敌军击破时，敌方获得 [momentum]1 战势\n战势上限为 5 点"
 		PRIEST:
 			if detailed:
 				return "祈愈 · 消耗 [momentum]%d 战势\n为射程内一名伤兵恢复 %d 点生命\n仅限其他友军，与攻击共用次数" % [Tactics.PRAYER_COST,Tactics.PRAYER_HEAL]
@@ -53,11 +59,11 @@ func ability(kind: int, detailed := false) -> String:
 	return ""
 
 func counts() -> Array:
-	# 三个基础兵种、法术、斧兵、骑兵、牧师。未携带的卡仍保留索引。
+	# 三个基础兵种、法术、斧兵、骑兵、牧师、辎重兵。未携带的卡仍保留索引。
 	var amounts := [2, 2, 2]
 	for spell in spells:
 		amounts.append([2, 1, 1, 1, 1, 0, 0, 0, 0][spell.effect])
-	amounts.append_array([1,1,1])
+	amounts.append_array([1,1,1,0])
 	return amounts
 
 
@@ -90,8 +96,10 @@ func load_deck(path := DECK_FILE) -> Array:
 	var cfg := ConfigFile.new()
 	if cfg.load(path) == OK:
 		var saved = cfg.get_value("deck","counts",[])
-		if saved is Array and saved.size() == spells.size() + 4:
-			saved.append_array([0,0])
+		if saved is Array and saved.size() in [spells.size() + 4, spells.size() + 6]:
+			# 旧版卡组按原索引保留，新增兵种默认不出战。
+			while saved.size() < spells.size() + 3 + EXTRA_TROOPS.size():
+				saved.append(0)
 		if valid(saved):
 			return saved
 	return counts()

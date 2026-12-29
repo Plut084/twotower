@@ -93,6 +93,12 @@ func pan_to(to_street: bool) -> void:
 		begin_move()
 	dragging = false
 	sliding = true
+	# 点击、按键或松开拖动确定目的地时就换曲，镜头抵达时不重复触发。
+	court.switch_music(court.street_music if to_street else court.battle_music)
+	if to_street != (court.screen == "street"):
+		var sound: AudioStreamPlayer = court.get_node("ToStreet" if to_street else "ToBattle")
+		if sound.stream:
+			sound.play()
 	var target := street_x if to_street else 0.0
 	var distance := absf(target - camera.position.x)
 	if distance > 0:
@@ -126,8 +132,9 @@ func bar(y: int, height: int) -> void:
 	strip.add_child(rule)
 
 
-func hotspot(area: Rect2, title: String, callback: Callable) -> Button:
+func hotspot(area: Rect2, title: String, callback: Callable, kind := ButtonAudio.Kind.HOTSPOT) -> Button:
 	var hit := Button.new()
+	ButtonAudio.set_kind(hit,kind)
 	hit.flat = true
 	hit.focus_mode = Control.FOCUS_NONE
 	hit.position = area.position
@@ -140,9 +147,9 @@ func hotspot(area: Rect2, title: String, callback: Callable) -> Button:
 	return hit
 
 
-func landmark(title: String, area: Rect2, callback: Callable, primary: bool) -> void:
+func landmark(title: String, area: Rect2, callback: Callable, primary: bool, kind := ButtonAudio.Kind.HOTSPOT) -> void:
 	var plaque = court.button(title,Rect2(area.get_center().x-84,511,168,52),callback,primary)
-	var hit := hotspot(area,title,callback)
+	var hit := hotspot(area,title,callback,kind)
 	hit.mouse_entered.connect(func(): plaque.modulate = Color(1.3,1.3,1.3))
 	hit.mouse_exited.connect(func(): plaque.modulate = Color.WHITE)
 	court.page.add_child(hit)
@@ -161,10 +168,11 @@ func build_menu() -> void:
 	court.label(court.page,"按住鼠标中键拖动镜头",Rect2(252,14,300,49),16,court.MUTED,HORIZONTAL_ALIGNMENT_LEFT)
 	court.button("卡牌一览",Rect2(872,14,154,49),court.show_page.bind("cards"),false,18)
 	court.button("主菜单  Esc" if pending else "返回战场  Esc",Rect2(1044,14,202,49),court.back,false,18)
-	for i in 3:
-		var sign = court.frame(Rect2([122,344,556][i]-70,513,140,48),Color("#776787"))
-		court.label(sign,["商店","铁匠铺","秘法塔"][i],Rect2(0,0,140,48),18,court.MUTED)
-	landmark("兵营 · 备战",Rect2(684,266,188,210),court._card_catalog.open_prepare,true)
+	var sign = court.frame(Rect2(52,513,140,48),Color("#776787"))
+	court.label(sign,"商店",Rect2(0,0,140,48),18,court.MUTED)
+	landmark("演武场",Rect2(250,266,188,210),court.show_page.bind("drill_ground"),false)
+	landmark("秘法塔",Rect2(476,214,160,262),court.show_page.bind("arcane_tower"),false)
+	landmark("兵营 · 备战",Rect2(684,266,188,210),court._card_catalog.open_prepare,true,ButtonAudio.Kind.BARRACKS)
 	landmark("前往战场" if pending else "继续对战",Rect2(975,162,250,319),travel.bind(false),false)
 	court.label(court.page,"出战卡组",Rect2(30,632,143,52),24,court.GOLD)
 	court.label(court.page,"士兵  %d    ·    法术  %d" % [court.rules.SOLDIERS,court.rules.SPELLS],Rect2(179,632,224,52),19,court.PAPER)

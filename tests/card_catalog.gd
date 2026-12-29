@@ -69,22 +69,32 @@ func check_spell(panel: Control, item: Spell, title: String) -> void:
 	check(is_zero_approx(window.fx.progress),title+" · 下一轮重置")
 
 
-func check_command(window, kind: int, price: int, title: String) -> void:
+func check_drag(window, kind: int, item, title: String) -> void:
 	var fusion = window.fusion
-	check(fusion != null,title+" · 士兵指令展示拖牌")
+	check(fusion != null,title+" · 预览展示拖牌")
 	if not fusion:
 		return
 	window._advance(0.24)
 	var from: Vector2 = fusion.start
-	check(fusion.portrait.kind == kind and fusion.card.get_node("Cost").text == str(price),title+" · 演示使用对应士兵与卡面费用")
+	var price: int = item.attachment_price() if item is Spell else item.cost
+	check(fusion.card.get_node("Cost").text == str(price),title+" · 拖动卡面费用")
+	if item is Spell:
+		check(fusion.portrait.icon == item.effect and fusion.portrait.position == from,title+" · 对应法术图标居中")
+		check(window.actor.side == int(item.attaches_to_enemy()),title+" · 附着目标阵营")
+	else:
+		check(fusion.portrait.kind == kind,title+" · 对应士兵")
+	var cursor: Vector2 = window.pointer.position
 	window._advance(window.DROP-0.1)
-	check(fusion.start.distance_to(fusion.target) < from.distance_to(fusion.target) and window.pointer.modulate.a > 0,title+" · 卡牌跟随指针移向友军")
+	check(fusion.start.distance_to(fusion.target) < from.distance_to(fusion.target) and window.pointer.modulate.a > 0,title+" · 卡牌移向目标")
+	check(window.pointer.position-cursor == (fusion.start-from).round(),title+" · 指针跟随卡牌")
 	window._advance(lerpf(window.DROP,window.ABSORB,0.6))
-	check(fusion.card.modulate.a == 0 and fusion.portrait.modulate.a > 0,title+" · 士兵从卡面分离")
+	check(fusion.card.modulate.a == 0 and fusion.portrait.modulate.a > 0 and window.pointer.modulate.a == 0,title+" · 松手后图像从卡面分离")
 	window._advance(window.ABSORB+0.05)
-	check(fusion.burst > 0 and fusion.portrait.modulate.a == 0 and window.caption.modulate.a == 0,title+" · 吸收完成后才触发指令")
+	check(fusion.burst > 0 and fusion.portrait.modulate.a == 0 and window.caption.modulate.a == 0,title+" · 吸收完成后才触发效果")
+	if item is Spell:
+		check(fusion.portrait.position == fusion.target and (window.actor.scale.x < 0) == item.attaches_to_enemy(),title+" · 图标吸入目标且保持朝向")
 	window._advance(window.ABSORB+window.impact+0.25)
-	check(not fusion.visible and window.caption.modulate.a > 0,title+" · 显示指令效果")
+	check(not fusion.visible and window.caption.modulate.a > 0,title+" · 显示预览效果")
 	window._advance(0.24)
 	check(fusion.visible and fusion.burst < 0 and fusion.start == from and fusion.card.modulate.a == 1,title+" · 循环恢复手牌")
 
@@ -134,7 +144,10 @@ func check_card(cards, i: int) -> void:
 		check("施法范围" in stats and item.card_range().replace(" ","") in stats and item.instruction().replace(" ","") in stats,title+" · 独立显示范围与完整效果")
 		await check_spell(panel,item,title)
 	else:
-		check("射程" in stats and cards.ranges[i]+"格" in stats,title+" · 射程文字和格数")
+		if item.attack == 0:
+			check("无法攻击或反击" in stats and "0格" not in stats,title+" · 不显示攻击距离")
+		else:
+			check("射程" in stats and cards.ranges[i]+"格" in stats,title+" · 射程文字和格数")
 		check(str(item.attack) in stats and str(item.max_hp) in stats,title+" · 部署攻击和生命数值")
 		await process_frame
 	check_layout(panel,title)
@@ -151,10 +164,7 @@ func check_card(cards, i: int) -> void:
 		var t: float = window.elapsed
 		await process_frame
 		check(window.action == id and window.elapsed > t,title+" · 对应动画播放中")
-		if item is Spell:
-			check(not window.fusion,title+" · 附着不出现士兵指令卡")
-		else:
-			check_command(window,i,item.cost,title)
+		check_drag(window,i,item,title)
 	check(Tactics.TITLES[id] in effect and "[momentum]" not in effect and "[cost]" not in effect,title+" · 指令与附着预览不重复标费")
 	if id == Tactics.GUARD:
 		check("护盾" in effect and str(Tactics.GUARD_SHIELD) in effect,title+" · 护盾文字和数值")

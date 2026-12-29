@@ -32,12 +32,12 @@ var caption: EffectText
 var before: EffectText
 var elapsed := 0.0
 var impact := 0.72
-var fusion: CommandFusion
+var fusion := CommandFusion.new()
 var effect_time := 0.0
-var pointer: Node2D
+var pointer := Node2D.new()
 
 
-func setup(index: int, id: int, tactics: Tactics, font: Font, face: Panel = null) -> void:
+func setup(index: int, id: int, tactics: Tactics, font: Font, face: Panel) -> void:
 	size = Vector2(304,168)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	clip_contents = true
@@ -70,14 +70,11 @@ func setup(index: int, id: int, tactics: Tactics, font: Font, face: Panel = null
 	elif id == Tactics.DASH:
 		impact = 1.32
 	add_child(actor)
-	if face:
-		fusion = CommandFusion.new()
-		fusion.name = "CommandFusion"
-		add_child(fusion)
-		fusion.setup_at(face,Vector2(248,109),Vector2.ZERO,0,tint,true)
-		pointer = Node2D.new()
-		pointer.draw.connect(_draw_pointer)
-		add_child(pointer)
+	fusion.name = "CommandFusion"
+	add_child(fusion)
+	fusion.setup_at(face,Vector2(249,109),Vector2.ZERO,0,tint,true)
+	pointer.draw.connect(_draw_pointer)
+	add_child(pointer)
 	var result := Tactics.action_title(id)
 	var initial := ""
 	match id:
@@ -90,6 +87,9 @@ func setup(index: int, id: int, tactics: Tactics, font: Font, face: Panel = null
 		Tactics.SUNDER:
 			initial = "[shield]护盾  [ward]圣盾"
 			result = "[sunder]破盾"
+		Tactics.TRANSFER:
+			initial = "[move]消耗移动次数"
+			result = "战势 +%d" % Tactics.TRANSFER_GAIN
 		Tactics.CLEANSE: initial = "[frost]冻结"
 		Tactics.FIRE:
 			initial = "[frost]冻结"
@@ -113,7 +113,7 @@ func setup(index: int, id: int, tactics: Tactics, font: Font, face: Panel = null
 
 func _process(delta: float) -> void:
 	var previous := int(elapsed*30)
-	elapsed = fmod(elapsed+delta,LOOP + (ABSORB if fusion else 0.0))
+	elapsed = fmod(elapsed+delta,LOOP+ABSORB)
 	if int(elapsed*30) != previous:
 		_advance(elapsed)
 
@@ -125,7 +125,7 @@ func _draw_pointer() -> void:
 	pointer.draw_colored_polygon(arrow,Color("#fff6d6"))
 
 
-func _command_intro(time: float) -> void:
+func _drag_intro(time: float) -> void:
 	# 直接用小窗的循环时钟驱动拖动、收牌和余光，换页时不留下补间或回调。
 	var drag := smoothstep(0.27,DROP-0.12,time)
 	var merge := smoothstep(DROP,ABSORB,time)
@@ -144,17 +144,18 @@ func _command_intro(time: float) -> void:
 		pointer.position = (fusion.start+Vector2(32,6)).round()
 	pointer.modulate.a = smoothstep(0.08,0.24,time)*(1-smoothstep(DROP-0.05,DROP+0.1,time))
 	var pulse := smoothstep(0.75,1.0,merge)*(1-glow)
-	actor.scale = Vector2.ONE * (3.0 + 0.46*pulse)
-	actor.modulate = Color.WHITE.lerp(tint.lightened(0.4)*1.7,pulse)
+	actor.scale = Vector2(-1 if actor.side else 1,1) * (3.0 + 0.46*pulse)
+	actor.modulate = actor.modulate.lerp(tint.lightened(0.4)*1.7,pulse)
 
 
 func _advance(time: float) -> void:
-	var t := time - (ABSORB if fusion else 0.0)
+	var t := time - ABSORB
 	effect_time = t
 	var hit := smoothstep(impact-0.04,impact+0.06,t)
 	var fade := 1.0-smoothstep(2.65,LOOP,t)
 	var flash := hit*(1.0-smoothstep(impact+0.06,impact+0.35,t))
 	actor.position = Vector2(152,FLOOR)
+	actor.modulate = Color.WHITE
 	if action == Tactics.DASH:
 		var run := smoothstep(0.46,impact,t)
 		actor.position.x = roundf(76+152*run)
@@ -171,8 +172,9 @@ func _advance(time: float) -> void:
 	elif actor.side == 1:
 		actor.position.y -= roundf(5*flash)
 		actor.modulate = Color.WHITE.lerp(tint,flash)
-	if fusion:
-		_command_intro(time)
+	_drag_intro(time)
+	if action == Tactics.TRANSFER:
+		actor.delivery = clampf((t-0.18)/1.18,0,1)
 	if action == Tactics.CLEANSE:
 		actor.modulate = Color("#63d6ff").lerp(actor.modulate,hit)
 	if before:
@@ -188,9 +190,9 @@ func _advance(time: float) -> void:
 	var opacity := minf(smoothstep(0,0.16,time),smoothstep(0,0.18,LOOP-t))
 	actor.modulate.a = opacity
 	if target:
-		target.modulate.a = opacity * (smoothstep(-0.08,0.28,t) if fusion else 1.0)
-	if extra:
-		extra.modulate.a = opacity
+		target.modulate.a = opacity * smoothstep(-0.08,0.28,t)
+		if extra:
+			extra.modulate.a = target.modulate.a
 	queue_redraw()
 
 
@@ -248,7 +250,7 @@ func _draw() -> void:
 		draw_rect(Rect2(x-36,FLOOR+18,72,11),Color("#242843"))
 	draw_rect(bounds.grow(-1),Color(tint,0.75),false,2)
 	var point := _recipient()+Vector2.UP*32
-	if fusion and effect_time < 0:
+	if effect_time < 0:
 		var focus := smoothstep(0.3,DROP,elapsed)
 		draw_arc(actor.position+Vector2.UP*31,44,0,TAU,16,Color(tint,0.95*focus),2)
 	if action == Tactics.DASH and effect_time > 0.46 and effect_time < impact:

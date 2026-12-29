@@ -22,7 +22,7 @@ func _ready() -> void:
 func handover(actor: int, seconds: float, refill := false) -> Tween:
 	var title := "轮到蓝方行动" if actor == 0 else "轮到红方行动"
 	if refill:
-		title += "   ·   空手补 1 张"
+		title += "   ·   补 1 张"
 	return _animate(actor,title,seconds,Style.ONLINE_HANDOVER)
 
 

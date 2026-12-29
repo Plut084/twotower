@@ -14,6 +14,8 @@ func _init(scene: Controller) -> void:
 
 
 func reach(kind: int, extended := false) -> Vector2i:
+	if kind == 3 + front.rules.spells.size() + front.Rules.EXTRA_TROOPS.find(front.Rules.PORTER):
+		return Vector2i.ZERO
 	var limits: Vector2i = RANGE[kind] if kind < RANGE.size() else (Vector2i(1,3) if kind == front.rules.spells.size() + 5 else Vector2i.ONE)
 	if extended:
 		limits.y += 1
@@ -46,7 +48,7 @@ func ready_unit(cell) -> bool:
 
 func in_reach(origin, d: int, active_attack := true) -> bool:
 	var limits := reach(origin.card_kind,active_attack and origin.unit.boon == front.Tactics.SUPPORT)
-	return d >= limits.x and d <= limits.y
+	return d > 0 and d >= limits.x and d <= limits.y
 
 
 func can_counter(defender, attacker) -> bool:
@@ -73,6 +75,8 @@ func strike_power(unit,target,origin = null) -> int:
 		origin = unit.get_parent()
 	var team: int = unit.team
 	var orders := front.orders
+	if unit.stats.attack == 0:
+		return 0
 	var power: int = unit.stats.attack + isolated_bonus(unit,origin)
 	if unit.lightning_attack:
 		power += front.Tactics.LIGHTNING_BONUS
@@ -100,6 +104,8 @@ func strike_power(unit,target,origin = null) -> int:
 
 
 func counter_power(origin, target) -> int:
+	if target.unit.stats.attack == 0:
+		return 0
 	var power: int = floori(target.unit.stats.attack * 0.8) + isolated_bonus(target.unit,target)
 	if front.orders.active(target.unit.team,O.RIPOSTE):
 		power += 6
@@ -113,20 +119,53 @@ func splash_targets(target) -> Array:
 	return army(1-front.side).filter(func(c): return c != target and coords(c).x == column)
 
 
+func captures_porter(unit, power: int, pierce := false) -> bool:
+	return unit.stats == front.Rules.PORTER and unit.team != front.side and unit.hp > 0 and (power if pierce else unit.incoming(power)) >= unit.hp
+
+
+func strike_captures(origin, target) -> int:
+	if target in front.castles:
+		return 0
+	var attacker = origin.unit
+	var count := int(captures_porter(target.unit,strike_power(attacker,target),attacker.breaks_shield()))
+	if attacker.boon == front.Tactics.VOLLEY:
+		for other in splash_targets(target):
+			count += int(captures_porter(other.unit,front.tactics.volley_damage))
+	return count
+
+
+func spell_captures(kind: int, cell) -> int:
+	var spell := front.types[kind] as Spell
+	if not spell:
+		return 0
+	if uses_attachment_or_command(kind,cell):
+		return int(spell.attachment_action() == front.Tactics.JUDGMENT and captures_porter(cell.unit,cell.unit.shield,true))
+	if spell.effect not in [front.Effect.FIRE,front.Effect.SHATTER,front.Effect.RAIN,front.Effect.THUNDER]:
+		return 0
+	var count := 0
+	for target in front.affected_slots(spell,cell):
+		if target.unit and captures_porter(target.unit,spell.damage_to(target.unit)):
+			count += 1
+	return count
+
+
 func can_strike(origin, target) -> bool:
 	if not ready_unit(origin) or front.spent_attack.has(origin.unit):
 		return false
 	if target != front.castles[1-front.side] and (not target or not target.unit or target.unit.team == front.side):
 		return false
-	return in_reach(origin,attack_distance(origin,target))
+	if not in_reach(origin,attack_distance(origin,target)):
+		return false
+	var cost := front.attack_price(target in front.castles,origin)
+	return front.can_pay(cost) or front.can_pay(cost,strike_captures(origin,target))
 
 
 func can_step(origin, cell) -> bool:
-	return not step_path(origin,cell).is_empty()
+	return front.can_pay(front.step_price(origin)) and not step_path(origin,cell).is_empty()
 
 
 func can_pray(origin,cell) -> bool:
-	if not ready_unit(origin) or origin.unit.stats != front.Rules.PRIEST or front.spent_attack.has(origin.unit):
+	if not front.can_pay(front.Tactics.PRAYER_COST) or not ready_unit(origin) or origin.unit.stats != front.Rules.PRIEST or front.spent_attack.has(origin.unit):
 		return false
 	return cell != null and cell != origin and cell.unit != null and cell.unit.team == front.side and cell.unit.can_heal() and in_reach(origin,distance(origin,cell),false)
 
@@ -217,7 +256,12 @@ func card_target(kind:int, cell) -> bool:
 	if not cell:
 		return false
 	var data = front.types[kind]
-	if uses_attachment_or_command(kind,cell):
+	var command := uses_attachment_or_command(kind,cell)
+	var gain := front.Tactics.TRANSFER_GAIN if command and effect_of(kind) == front.Tactics.TRANSFER else 0
+	var cost := target_cost(kind,cell)
+	if not front.can_pay(cost,gain) and not front.can_pay(cost,spell_captures(kind,cell)):
+		return false
+	if command:
 		if data is Spell:
 			if cell.unit.sealed or front.orders.active(front.side,O.BAN):
 				return false
@@ -228,6 +272,10 @@ func card_target(kind:int, cell) -> bool:
 					_: return true
 		if kind == front.Tactics.GUARD:
 			return cell.unit.shield < front.Tactics.SHIELD_CAP
+		if effect_of(kind) == front.Tactics.TRANSFER:
+			return mobile(cell)
+		if cell.unit.stats.attack == 0 and effect_of(kind) in front.Tactics.ATTACK_BOONS:
+			return false
 		if effect_of(kind) == front.Tactics.CLEANSE:
 			return cell.unit.has_debuff()
 		if effect_of(kind) == front.Tactics.DASH:

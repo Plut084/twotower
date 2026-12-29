@@ -66,12 +66,9 @@ func _input(event: InputEvent) -> void:
 			return
 		var click: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT
 		if shot == Shot.OPENING:
-			if menu_fade_start >= 0 or (event is InputEventMouseButton and not click):
+			if not waiting_for_start or (event is InputEventMouseButton and not click):
 				return
-			if waiting_for_start:
-				menu_fade_start = elapsed
-			else:
-				elapsed = TITLE_TIME
+			menu_fade_start = elapsed
 			_update_shot()
 		elif click or event.is_action_pressed("ui_cancel") or event.is_action_pressed("ui_accept"):
 			_finish()
@@ -154,7 +151,7 @@ func _draw() -> void:
 			PackedColorArray([dark,clear,clear,dark]))
 	if waiting_for_start:
 		_start_prompt()
-	elif playing and menu_fade_start < 0:
+	elif shot != Shot.OPENING and playing:
 		var hint := "点击或按 Esc 跳过"
 		draw_string_outline(hint_font,Vector2(1012,704),hint,HORIZONTAL_ALIGNMENT_RIGHT,235,15,4,NIGHT)
 		draw_string(hint_font,Vector2(1012,704),hint,HORIZONTAL_ALIGNMENT_RIGHT,235,15,Color("#efdfc9"))

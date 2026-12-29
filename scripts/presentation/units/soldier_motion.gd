@@ -62,6 +62,11 @@ func _rest() -> void:
 	queue_redraw()
 
 
+func deliver() -> void:
+	clear_for_popup()
+	create_tween().tween_property(body,"delivery",1.0,0.84).from(0.0)
+
+
 func land() -> void:
 	_begin()
 	action.tween_property(self, "position:y", 0.0, 0.23).from(-16.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)

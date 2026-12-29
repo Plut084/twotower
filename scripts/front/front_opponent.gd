@@ -15,9 +15,11 @@ func _init(scene: Controller) -> void:
 	front = scene
 
 
-# 每次结算后重新评估。战势归零仍能行动，只有透支才会交权。
+# 金火会让对方有更多战势，保留给高价值行动。
 func consider(action: Dictionary, value: int, cost: int) -> void:
-	var score := value - cost * 2 + mini(0, front.after_cost(cost)) * 3
+	if not front.can_pay(cost):
+		return
+	var score := value - cost * 2 - front.extra_cost(cost) * 9
 	if score > best_score:
 		best_score = score
 		best = action
@@ -40,7 +42,8 @@ func choose_enemy_action() -> Dictionary:
 			consider({"origin":origin,"cell":castle},score,front.attack_price(true,origin))
 		for target in enemies:
 			if front.can_strike(origin,target):
-				consider({"origin":origin,"cell":target}, strike_value(origin,target), front.attack_price(false,origin))
+				var cost := front.attack_price(false,origin)
+				consider({"origin":origin,"cell":target},strike_value(origin,target),cost-front._front_targeting.strike_captures(origin,target))
 		for ally in allies:
 			if front.can_pray(origin,ally):
 				var gain := mini(front.healing(T.PRAYER_HEAL),ally.unit.stats.max_hp-ally.unit.hp)
@@ -104,8 +107,8 @@ func distance(a,b) -> int:
 func move_value(origin,dest,cost: int) -> int:
 	var targeting = front._front_targeting
 	var progress := front.coords(origin).x - front.coords(dest).x
-	var value := progress * 14
-	var can_attack := front.ready_unit(origin) and not front.spent_attack.has(origin.unit) and cost <= front.balance
+	var value := 0 if origin.unit.stats == front.Rules.PORTER else progress * 14
+	var can_attack := front.ready_unit(origin) and not front.spent_attack.has(origin.unit) and front.can_pay(cost)
 	var siege: bool = targeting.in_reach(origin,front.coords(dest).x+1)
 	if siege and can_attack and front.strike_power(origin.unit,front.castles[0],dest) >= front.castles[0].hp:
 		return 10000
@@ -135,7 +138,7 @@ func deployment_value(kind: int,cell) -> int:
 		value -= 8
 	if front.orders.active(1,front.Orders.REGROUP) or front.orders.active(1,front.Orders.DRUM):
 		value += 5
-	if pos.x == (5 if kind == 1 or front.types[kind] == front.Rules.PRIEST else 4):
+	if pos.x == (5 if kind == 1 or front.types[kind] in [front.Rules.PRIEST,front.Rules.PORTER] else 4):
 		value += 5
 	for ally in allies:
 		if front.coords(ally).y == pos.y:
@@ -154,11 +157,14 @@ func evaluate_card(index: int,kind: int,cell) -> void:
 	var action := {"card":index,"cell":cell}
 	if front.uses_attachment_or_command(kind,cell):
 		var effect := front.effect_of(kind)
-		if effect == T.DASH:
+		if effect == T.TRANSFER:
+			if front.balance < T.MOMENTUM_CAP:
+				consider(action,14 if cell.unit.stats == front.Rules.PORTER else 9,cost-T.TRANSFER_GAIN)
+		elif effect == T.DASH:
 			for dest in front.dash_cells(cell):
 				consider({"card":index,"cell":cell,"landing":dest},move_value(cell,dest,cost)-5,cost)
 		else:
-			consider(action,command_value(effect,cell,cost),cost)
+			consider(action,command_value(effect,cell,cost),cost-front._front_targeting.spell_captures(kind,cell))
 	elif not spell:
 		consider(action,deployment_value(kind,cell),cost)
 	elif spell.effect == Spell.Effect.WIND:
@@ -171,7 +177,7 @@ func evaluate_card(index: int,kind: int,cell) -> void:
 					gain += 18
 			consider({"card":index,"cell":cell,"landing":dest},gain,cost)
 	else:
-		consider(action,spell_value(spell,cell),cost)
+		consider(action,spell_value(spell,cell),cost-front._front_targeting.spell_captures(kind,cell))
 
 
 func spell_value(spell: Spell,cell) -> int:
@@ -218,7 +224,7 @@ func command_value(effect: int,cell,cost: int) -> int:
 			return 7
 		T.GUARD,T.ICE_ARMOR:
 			return mini(protection_value(cell),unit.shield_gain(front.shield_amount(T.GUARD_SHIELD))*3)
-	if cost > front.balance:
+	if not front.can_pay(cost):
 		return 0
 	if effect == T.SUPPORT and front.ready_unit(cell) and not front.spent_attack.has(unit):
 		var extended := front._front_targeting.reach(cell.card_kind,true)

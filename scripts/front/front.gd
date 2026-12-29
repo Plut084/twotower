@@ -2,6 +2,7 @@ extends Node2D
 
 signal menu_requested
 signal catalog_requested
+signal card_pressed
 signal match_starting
 signal card_discarded(team: int, kind: int, point: Vector2)
 
@@ -66,7 +67,6 @@ var status: EffectText
 var energy: Label
 var piles: Label
 var opponent: Label
-var carry: Label
 var castle_labels: Array[Label] = []
 const PAPER := Color("#f4e3c4")
 const MUTED := Color("#bfcde2")
@@ -84,7 +84,8 @@ var show_details := true
 
 @export_group("战势")
 @export_range(1,5) var opening := 2
-@export_range(1,5) var minimum := 2
+const OVERDRAFT_LIMIT := 3
+var overdraft := 0
 @export_range(1,5) var pass_value := 2
 @export_range(1,5) var step_cost := 1
 @onready var banner = $HUD/ActionBanner
@@ -100,8 +101,10 @@ var balance := 2
 # 有记录即已用攻击次数。主动攻击和攻城记为 true，祈愈记为 false。
 var spent_attack := {}
 var newly_deployed := {}
-var forecast: EffectText
 var resolving_cost := 0
+var resolving_gain := 0
+var transport_gain := 0
+var pending_transport := 0
 var resolving_siege := false
 var aim = null
 @onready var details: Panel = $HUD/Details
@@ -177,6 +180,9 @@ func begin_match() -> void:
 	orders.reset()
 	motion.reset()
 	resolving_cost = 0
+	resolving_gain = 0
+	transport_gain = 0
+	pending_transport = 0
 	resolving_siege = false
 	clear_selection()
 	swaps.clear()
@@ -185,18 +191,19 @@ func begin_match() -> void:
 	newly_deployed.clear()
 	side = 0
 	balance = opening
-	gauge.reset(-balance,side)
-	motion.deal_delay = 0.5
+	overdraft = 0
+	gauge.reset(side)
+	$HUD/SwordClash.play()
 	if net and local_team == 1:
-		$HUD.add_child(preload("res://scripts/presentation/hud/battle_curtain.gd").new())
 		return
 	for player in players:
 		player.draw_cards(mini(rules.opening_hand,rules.hand_limit))
 	stage = Stage.EXCHANGE if rules.allow_mulligan else Stage.PLAN
+	if stage == Stage.PLAN:
+		draw_turn_card()
 	status.text = "选择要换掉的牌，或直接保留全部" if stage == Stage.EXCHANGE else "选择手牌或场上的蓝方士兵"
 	refresh_ui()
 	animate_draw(0)
-	$HUD.add_child(preload("res://scripts/presentation/hud/battle_curtain.gd").new())
 
 
 func confirm() -> void:
@@ -211,10 +218,14 @@ func confirm() -> void:
 		var kept: int = blue.hand.size() - swaps.size()
 		blue.exchange(swaps)
 		swaps.clear()
+		var drew := draw_turn_card()
 		stage = Stage.PLAN
 		refresh_ui()
 		animate_draw(kept)
-		banner.present(0, "第 %d 轮   ·   蓝方先行   ·   战势 %d" % [round_number, balance], 0.95, true)
+		var title := "第 %d 轮   ·   蓝方先行   ·   战势 %d" % [round_number, balance]
+		if drew:
+			title += "   ·   补 1 张"
+		banner.present(0, title, 0.95, true)
 		status.text = "空格部署   ·   拖到士兵身上   下令   友军附着   敌军附着"
 	elif stage == Stage.PLAN:
 		change_side(pass_value)
@@ -225,14 +236,18 @@ func confirm() -> void:
 func animate_draw(first: int) -> void:
 	_front_hud.animate_draw(first)
 
-# 从当前行动方的角度计算。负数表示换手后的对方战势，零仍归当前方。
+# 即时回费与消耗同时结算。已经使用的均衡之火只在行动权交接时恢复。
+func extra_cost(cost: int, gain := 0) -> int:
+	return maxi(0, cost - gain - balance)
 
 
-func after_cost(cost: int, lethal := false) -> int:
-	var left := balance - cost
-	if lethal:
-		return maxi(0, left)
-	return left if left >= 0 else -maxi(minimum, -left)
+func can_pay(cost: int, gain := 0) -> bool:
+	return extra_cost(cost,gain) <= OVERDRAFT_LIMIT - overdraft
+
+
+func after_cost(cost: int, gain := 0) -> int:
+	var left := maxi(0,balance - cost + gain)
+	return mini(Tactics.MOMENTUM_CAP,left) if gain > 0 else left
 
 
 func lightning_gain(unit) -> int:
@@ -442,9 +457,17 @@ func can_draw(player) -> bool:
 	return player.hand.size() < rules.hand_limit and (not player.deck.is_empty() or (rules.recycle and not player.discard.is_empty()))
 
 
+func draw_turn_card() -> bool:
+	var player = players[side]
+	if not can_draw(player):
+		return false
+	player.draw_cards(1)
+	return true
+
+
 func buy_card() -> void:
 	if net:
-		if can_input() and stage == Stage.PLAN and can_draw(mine):
+		if can_input() and stage == Stage.PLAN and can_draw(mine) and can_pay(supply_price()):
 			net.submit("draw",[])
 		return
 	if stage != Stage.PLAN:
@@ -454,7 +477,7 @@ func buy_card() -> void:
 
 func draw_for_momentum() -> void:
 	var player = players[side]
-	if not can_draw(player):
+	if not can_draw(player) or not can_pay(supply_price()):
 		return
 	clear_selection()
 	stage = Stage.BATTLE
@@ -476,15 +499,15 @@ func draw_for_momentum() -> void:
 
 
 func commit(cost: int) -> void:
+	if not can_pay(cost,resolving_gain):
+		return
 	clear_selection()
 	resolving_cost = 0
 	resolving_siege = false
 	var lethal: bool = castles[1-side].hp <= 0
-	var outcome := after_cost(cost, lethal)
-	if outcome < 0:
-		change_side(-outcome)
-		return
-	balance = outcome
+	overdraft += extra_cost(cost,resolving_gain)
+	balance = after_cost(cost,resolving_gain)
+	resolving_gain = 0
 	if lethal:
 		stage = Stage.END
 		status.text = "蓝方获胜" if side == 0 else "红方获胜"
@@ -492,6 +515,48 @@ func commit(cost: int) -> void:
 		stage = Stage.PLAN if net or side == 0 else Stage.BATTLE
 		status.text = "战势归零，仍可行动" if balance == 0 else "选择手牌或士兵继续行动"
 	refresh_ui()
+
+
+const SupplySpark = preload("res://scripts/presentation/hud/supply_capture.gd")
+
+
+func supply_spark(point: Vector2, points: int, delay := 0.0) -> SupplySpark:
+	var spark := SupplySpark.new()
+	gauge.add_child(spark)
+	spark.launch(gauge.to_local(point),side,gauge.supply_point(side,points),delay)
+	return spark
+
+
+func show_capture(cell, gained: bool, points: int) -> void:
+	var point: Vector2 = cell.to_global(Vector2(22,17))
+	if not gained:
+		effects.popup(point,"战势已满",GOLD,"momentum")
+		return
+	effects.popup(point,"缴获 +1",effects.TEAM_COLOR[side],"momentum")
+	supply_spark(point,points)
+
+
+func porters(team: int) -> Array:
+	return army(team).filter(func(cell): return cell.unit.stats == Rules.PORTER and cell.unit.hp > 0)
+
+
+func show_transport() -> void:
+	if not transport_gain:
+		return
+	var carriers := porters(side)
+	for i in transport_gain:
+		var cell = carriers[i]
+		cell.unit.motion.deliver()
+		var point: Vector2 = cell.to_global(Vector2(22,10))
+		effects.popup(point,"运输 +1",GOLD,"momentum")
+		var spark := supply_spark(point,balance-transport_gain+i+1,0.16+i*0.08)
+		spark.arrived.connect(reveal_transport)
+
+
+func reveal_transport() -> void:
+	if pending_transport > 0:
+		pending_transport -= 1
+		gauge.set_points(side,balance-pending_transport,overdraft)
 
 
 func change_side(points: int) -> void:
@@ -508,29 +573,35 @@ func change_side(points: int) -> void:
 	moved.clear()
 	spent_attack.clear()
 	newly_deployed.clear()
+	points = mini(Tactics.MOMENTUM_CAP,points + overdraft)
+	overdraft = 0
 	side = 1-side
-	balance = points
+	transport_gain = mini(porters(side).size(),Tactics.MOMENTUM_CAP-points) if rules.transport_enabled else 0
+	pending_transport = transport_gain
+	balance = points + transport_gain
 	if side == 0:
 		round_number += 1
 		orders.history.clear()
 	stage = Stage.BATTLE
 	handing_over = true
-	var player = players[side]
-	var refill: bool = player.hand.is_empty() and can_draw(player)
-	if refill:
-		player.draw_cards(1)
+	var first: int = players[side].hand.size()
+	var refill := draw_turn_card()
 	refresh_ui()
+	show_transport()
 	var seconds: float = banner.handover_seconds if net else 1.05
 	if refill and side == 0:
 		seconds = maxf(seconds, motion.deal_delay + motion.duration + 0.06)
-		animate_draw(0)
+		animate_draw(first)
 	if net:
 		await banner.handover(side, seconds, refill).finished
 	else:
-		var title := "%s获得行动权   ·   战势 %d" % ["蓝方" if side == 0 else "红方", balance]
+		var title := "%s获得行动权   ·   战势 %d" % ["蓝方" if side == 0 else "红方", points]
+		if transport_gain:
+			title += "   ·   运输 +%d" % transport_gain
 		if refill:
-			title += "   ·   空手补 1 张"
+			title += "   ·   补 1 张"
 		await banner.present(side, title, seconds, true).finished
+	pending_transport = 0
 	if side == 0:
 		await begin_orders()
 	handing_over = false
@@ -714,6 +785,15 @@ func apply_damage(damage: Dictionary, direct_hp_loss := false, thaw_target = nul
 				if target.hp > 0:
 					effects.popup(target.to_global(Vector2(0,16)),"解冻",GOLD,"frost")
 			if target.hp == 0:
+				# 按实际击破逐名结算，直接移除、重开和己方损失不触发。
+				if target.stats == Rules.PORTER and target.team != side:
+					var gained := balance - resolving_cost + resolving_gain < Tactics.MOMENTUM_CAP
+					if gained:
+						resolving_gain += 1
+					var points := after_cost(resolving_cost,resolving_gain)
+					show_capture(target.get_parent(),gained,points)
+					if net:
+						net.cue.rpc_id(net.guest,"capture",slots.find(target.get_parent()),points,"",gained)
 				target.fall()
 				fallen.append(target.get_parent())
 			else:

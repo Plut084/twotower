@@ -92,6 +92,7 @@ func play_card(index:int, cell, landing_cell = null) -> void:
 	front.resolving_cost = front.target_cost(kind,cell)
 	if action != Tactics.NONE or spell:
 		front.orders.consume(front.side,O.COMMAND if action != Tactics.NONE else O.CAST)
+	front.resolving_gain = Tactics.TRANSFER_GAIN if action == Tactics.TRANSFER else 0
 	front.stage = front.Stage.BATTLE
 	front.clear_selection()
 	front.refresh_ui()
@@ -121,7 +122,10 @@ func play_card(index:int, cell, landing_cell = null) -> void:
 			landing_cell.unit.add_shield(front.shield_amount(Tactics.DASH_SHIELD))
 			check_guard(landing_cell)
 		else:
-			if action == Tactics.CLEANSE:
+			if action == Tactics.TRANSFER:
+				front.moved[cell.unit] = true
+				front.overlay.queue_redraw()
+			elif action == Tactics.CLEANSE:
 				cell.unit.cleanse()
 			elif action == Tactics.WOUND:
 				cell.unit.healing_blocked = true

@@ -28,7 +28,7 @@ func check_attack_actions(game) -> void:
 	game.refresh_ui()
 	game.update_aim(enemy,false)
 	game.update_forecast(Vector2.ZERO,-1,enemy)
-	check(game.gauge.ghost == 0 and "无法移动" in game.forecast.text,"攻击预览不扣战势并提示移动限制")
+	check(game.gauge.projected == 0 and game.gauge.projected_extra == 0,"攻击预览不扣战势或透支")
 	check(game.can_step(attacker,empty) and game.card_target(13,attacker),"攻击前可移动或突进")
 	await game.order(attacker,enemy)
 	check(game.balance == 0 and game.side == 0 and game.can_input() and enemy.unit.hp == 22,"零战势主动攻击后不换手")
@@ -46,11 +46,40 @@ func check_attack_actions(game) -> void:
 	check(game.balance == 2-game.Tactics.PRAYER_COST and not game.can_strike(priest,enemy),"祈愈仍消耗战势和攻击次数")
 	check(game.can_step(priest,game.slots[0]) and game.card_target(13,priest),"祈愈后仍能移动或突进")
 
+func check_turn_draw(game) -> void:
+	game.orders_enabled = false
+	var player = game.blue
+	player.hand.clear()
+	player.deck.assign([1,2])
+	game.side = 1
+	await game.change_side(game.pass_value)
+	check(player.hand == [2] and player.deck == [1],"空手时只补一张")
+	game.side = 1
+	await game.change_side(game.pass_value)
+	game.refresh_ui()
+	check(player.hand == [2,1] and player.deck.is_empty(),"有手牌时也补一张，刷新不重复补牌")
+	game.side = 1
+	await game.change_side(game.pass_value)
+	check(player.hand == [2,1],"无牌可抽时跳过")
+	player.discard.assign([0])
+	game.side = 1
+	await game.change_side(game.pass_value)
+	check(player.hand == [2,1,0] and player.discard.is_empty(),"自动补牌可回收弃牌")
+	player.hand.resize(game.rules.hand_limit)
+	player.deck.assign([3])
+	game.side = 1
+	await game.change_side(game.pass_value)
+	check(player.hand.size() == game.rules.hand_limit and player.deck == [3],"满手时不消耗牌库")
+	game.rules = game.rules.duplicate()
+	game.rules.allow_mulligan = false
+	game.reset_match()
+	check(game.stage == game.Stage.PLAN and player.hand.size() == game.rules.opening_hand + 1,"关闭换牌时首回合也补牌")
+
 func run() -> void:
 	Engine.time_scale = 8
 	var game = preload("res://scenes/front.tscn").instantiate()
 	root.add_child(game)
-	check(game.types.size() == 15 and game.types[13] == game.Rules.CAVALRY and game.types[14] == game.Rules.PRIEST and game.rules.counts().size() == game.types.size(), "牌库与卡牌索引")
+	check(game.types.size() == 16 and game.types[15] == game.Rules.PORTER and game.types[13] == game.Rules.CAVALRY and game.types[14] == game.Rules.PRIEST and game.rules.counts().size() == game.types.size(), "牌库与卡牌索引")
 	check(game.slots.size() == 18 and game.army(0).is_empty() and game.army(1).is_empty(), "空场开局")
 	check(game.types[0].max_hp == 30 and game.types[0].attack == 8, "剑士属性")
 	check(game.types[2].max_hp == 28 and game.types[2].attack == 10, "枪兵属性")
@@ -58,7 +87,8 @@ func run() -> void:
 	check(game.types[13].max_hp == 26 and game.types[13].attack == 10, "骑兵属性")
 	game.swaps.append(0)
 	game.confirm()
-	check(game.stage == game.Stage.PLAN and game.blue.hand.size() == game.rules.opening_hand, "换牌")
+	check(game.stage == game.Stage.PLAN and game.blue.hand.size() == game.rules.opening_hand + 1, "换牌后先手补一张")
+	check(game.red.hand.size() == game.rules.opening_hand and game.balance == game.opening,"只为行动方免费补牌")
 	var enemy = game.slots[9]
 	game.deploy(enemy,0)
 	game.deploy(game.slots[10],0)
@@ -119,6 +149,7 @@ func run() -> void:
 	game.reset_match()
 	check(game.stage == game.Stage.EXCHANGE and game.army(1).is_empty() and game.blue.discard.is_empty(), "重新开局")
 	await check_attack_actions(game)
+	await check_turn_draw(game)
 	await process_frame
 	game.free()
 	var tutorial = preload("res://scenes/training.tscn").instantiate()

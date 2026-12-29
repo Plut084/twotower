@@ -144,6 +144,7 @@ func make_tile(i: int, rect: Rect2) -> void:
 	var title: String = Orders.TITLES[i-data.size()] if order else names[i]
 	var w := rect.size.x
 	var tile := Button.new()
+	ButtonAudio.set_kind(tile,ButtonAudio.Kind.CARD)
 	tile.position = rect.position
 	tile.size = rect.size
 	tile.accessibility_name = title
@@ -168,6 +169,8 @@ func make_tile(i: int, rect: Rect2) -> void:
 		var zoom := 2.25 if i == 1 and w < 120 else 2.65
 		portrait(tile,i,Vector2(w/2,75),zoom)
 		var reach: String = data[i].card_range(true) if data[i] is Spell else "射程 %s 格" % ranges[i]
+		if not data[i] is Spell and data[i].attack == 0:
+			reach = "无法攻击"
 		var summary: String = data[i].catalog_value() if data[i] is Spell else data[i].card_preview()
 		EffectText.place(tile,Rect2(6,144,w-12,24),court.font,reach,14,tint.lightened(0.25))
 		var values = EffectText.place(tile,Rect2(5,168,w-10,26),court.font,summary,15,court.PAPER)
@@ -284,13 +287,13 @@ func base_detail(detail: Control, index: int) -> void:
 		return
 	portrait(detail,index,Vector2(176,165),4.0)
 	var labels := ["[attack]攻击力","[hp]生命值","[range]射程"]
-	var values := [str(item.attack),str(item.max_hp),ranges[index]+" 格"]
+	var values := [str(item.attack),str(item.max_hp),ranges[index]+" 格" if item.attack else "—"]
 	for i in 3:
 		var x := 23+i*102
 		EffectText.place(detail,Rect2(x,226,102,28),court.font,labels[i],16,tint)
 		court.label(detail,values[i],Rect2(x,254,102,32),22,court.PAPER)
 	var reach := "上下左右相邻格" if ranges[index] == "1" else "横向与纵向格数相加"
-	detail_range(detail,"攻击范围",reach,291)
+	detail_range(detail,"攻击范围",reach if item.attack else "无法攻击或反击",291)
 	var ability: String = court.rules.ability(index,true)
 	if ability.is_empty():
 		detail_section(detail,"部署规则","部署在己方后两列的空格\n与敌军至少相距 2 格",341)
@@ -307,9 +310,8 @@ func action_detail(detail: Control, index: int) -> void:
 	window.name = "ActionPreview"
 	window.position = Vector2(24,114)
 	detail.add_child(window)
-	var face: Panel
-	if not item is Spell:
-		face = CardFace.make(window,index,item,names[index],clampi(item.cost,1,5),0,court.font,court.bold,true)
+	var price: int = item.attachment_price() if item is Spell else item.cost
+	var face := CardFace.make(window,index,item,names[index],clampi(price,1,5),0,court.font,court.bold,true)
 	window.setup(index,action,court.tactics,court.font,face)
 	detail_range(detail,"附着目标" if item is Spell else "指令目标",Tactics.action_target(action),291)
 	detail_section(detail,"附着效果" if item is Spell else "指令效果",court.tactics.describe(action),341)
@@ -350,6 +352,8 @@ func fill_draft_detail(detail: Control, index: int) -> void:
 		note = item.instruction()
 	else:
 		var stats := "[attack]攻击 %d    [hp]生命 %d    [range]射程 %s 格" % [item.attack,item.max_hp,ranges[index]]
+		if item.attack == 0:
+			stats = item.card_preview(ranges[index])
 		EffectText.place(detail,Rect2(24,89,304,32),court.font,stats,16,court.GOLD,HORIZONTAL_ALIGNMENT_LEFT)
 		note = court.rules.ability(index,true)
 		if note.is_empty():
@@ -415,21 +419,22 @@ func prepare_heading(x: int, title: String, current: int, limit: int, per_card: 
 
 func draft_row(i: int, pos: Vector2, full: bool) -> void:
 	var tint := card_tint(i)
-	var row = court.frame(Rect2(pos,Vector2(336,58)),tint.darkened(0.32) if draft[i] else Color("#44435b"))
+	var height := 58 if data[i] is Spell else 52
+	var row = court.frame(Rect2(pos,Vector2(336,height)),tint.darkened(0.32) if draft[i] else Color("#44435b"))
 	# 仅在卡名或图标上展示详情，增减数量时不遮挡相邻卡牌。
 	var preview := Control.new()
-	preview.size = Vector2(180,58)
+	preview.size = Vector2(180,height)
 	row.add_child(preview)
 	preview.mouse_entered.connect(show_draft_detail.bind(row,i))
 	preview.mouse_exited.connect(hide_draft_detail.bind(row))
-	portrait(preview,i,Vector2(35,29),1.2 if i == 1 else 1.4)
+	portrait(preview,i,Vector2(35,height/2),1.2 if i == 1 else 1.4)
 	court.label(preview,names[i],Rect2(68,4,76,26),18,court.PAPER,HORIZONTAL_ALIGNMENT_LEFT)
 	Icons.cost_badge(preview,data[i].cost,Rect2(145,2,30,30),court.bold,15)
-	EffectText.place(preview,Rect2(68,29,108,24),court.font,data[i].card_preview(),15,court.PAPER,HORIZONTAL_ALIGNMENT_LEFT)
-	court.label(row,str(draft[i]),Rect2(229,6,44,46),22,court.GOLD if draft[i] else court.MUTED)
+	EffectText.place(preview,Rect2(68,height-26,108,24),court.font,data[i].card_preview(),15,court.PAPER,HORIZONTAL_ALIGNMENT_LEFT)
+	court.label(row,str(draft[i]),Rect2(229,(height-46)/2,44,46),22,court.GOLD if draft[i] else court.MUTED)
 	for delta in [-1,1]:
 		var add: bool = delta > 0
-		var b = court.button("+" if add else "−",Rect2(273 if add else 181,7,48,44),adjust.bind(i,delta),false,23)
+		var b = court.button("+" if add else "−",Rect2(273 if add else 181,(height-44)/2,48,44),adjust.bind(i,delta),false,23)
 		b.reparent(row,false)
 		b.accessibility_name = ("增加" if add else "减少") + names[i]
 		b.disabled = (full or draft[i] >= court.rules.limit(i)) if add else draft[i] == 0
@@ -460,7 +465,7 @@ func prepare() -> void:
 			draft_row(i,Vector2(472+spell_index%2*356,189+spell_index/2*64),magic >= court.rules.SPELLS)
 			spell_index += 1
 		else:
-			draft_row(i,Vector2(116,189+soldier_index*64),troops >= court.rules.SOLDIERS)
+			draft_row(i,Vector2(116,189+soldier_index*56),troops >= court.rules.SOLDIERS)
 			soldier_index += 1
 	var ready: bool = court.rules.valid(draft)
 	var tip := "换牌请先减后加，保存后即可出战" if court.game and court.game.waiting_at_barracks else "本局卡组不变，保存后下局生效"

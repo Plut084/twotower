@@ -5,7 +5,7 @@ const IVORY := Color("#fff7ce")
 const AFTERGLOW := 0.32
 
 var card: Panel
-var portrait: Body
+var portrait: Node2D
 var start: Vector2
 var shoulder: Vector2
 var target: Vector2
@@ -16,7 +16,7 @@ var burst := -1.0
 var initial_scale := 1.0
 
 
-# 在手牌层拆出牌面原有的士兵，整个过程不创建战场单位。
+# 从卡面拆出士兵或法术图标，整个过程不创建战场单位。
 func setup(face: Panel, source: Vector2, unit, color: Color, local: bool) -> void:
 	setup_at(face,to_local(source),to_local(unit.to_global(Vector2(0,-10))),unit.team,color,local)
 
@@ -29,7 +29,8 @@ func setup_at(face: Panel, source: Vector2, destination: Vector2, team: int, col
 	card.pivot_offset = card.size * 0.5
 	portrait = card.get_child(0)
 	portrait.reparent(self, false)
-	portrait.side = team
+	if portrait is Body:
+		portrait.side = team
 	facing = 1.0 if team == 0 else -1.0
 	tint = color
 	start = source
@@ -57,9 +58,13 @@ func advance(t: float) -> void:
 	card.scale = Vector2.ONE * initial_scale * (1 - 0.28 * lift)
 	card.modulate.a = 1.0 - smoothstep(0.07, 0.25, t)
 	var size := lerpf(2.0 * initial_scale, 2.6, smoothstep(0.05, 0.54, t)) * (1.0 - 0.84 * merge)
-	portrait.position = (_path(t) + Vector2(0, size * 12)).round()
+	var center := _path(t)
+	if portrait is Body:
+		# 士兵原点在脚下，法术图标原点就在中心。
+		center.y += size * 12
+		portrait.swing = (0.85 if portrait.kind == 1 else -0.38) * sin(PI * t)
+	portrait.position = center.round()
 	portrait.scale = Vector2(facing, 1) * size
-	portrait.swing = (0.85 if portrait.kind == 1 else -0.38) * sin(PI * t)
 	portrait.modulate = Color.WHITE.lerp(Color(tint * 1.8, 1.0), lift)
 	portrait.modulate.a = 1 - smoothstep(0.81, 1, t)
 	queue_redraw()

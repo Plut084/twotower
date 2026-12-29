@@ -96,11 +96,15 @@ func _input(event: InputEvent) -> void:
 			continue
 		front.get_viewport().set_input_as_handled()
 		if front.stage == front.Stage.EXCHANGE:
+			front.card_pressed.emit()
 			if i in front.swaps:
 				front.swaps.erase(i)
 			elif front.swaps.size() < front.mine.deck.size():
 				front.swaps.append(i)
 		else:
+			if not front.card_enabled(front.mine.hand[i]):
+				return
+			front.card_pressed.emit()
 			front.clear_selection()
 			front.aim = null
 			front.grabbed = i
@@ -126,7 +130,10 @@ func _input(event: InputEvent) -> void:
 		else:
 			front.status.text = "目标无效 · 请选择高亮格子"
 	elif cell and front.newly_deployed.has(cell.unit) and not front._front_targeting.mobile(cell):
-		front.status.text = "新兵待命 · 下次获得行动权后可移动和攻击"
+		if cell.unit.stats == front.Rules.PORTER:
+			front.status.text = "新兵待命 · 下次接权时运输并可移动" if front.rules.transport_enabled else "新兵待命 · 下次接权时可移动"
+		else:
+			front.status.text = "新兵待命 · 下次获得行动权后可移动和攻击"
 	elif front.ready_unit(cell) or front._front_targeting.mobile(cell):
 		front.clear_selection()
 		front.source = cell

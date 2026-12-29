@@ -286,12 +286,13 @@ func resolve_pair() -> void:
 			game.swaps.clear()
 			if phase == "opening":
 				var kept:int = game.blue.hand.size()-answers[0].size()
+				var drew:bool = game.draw_turn_card()
 				game.stage = game.Stage.BATTLE
 				game.handing_over = true
 				publish("handover")
 				game.animate_draw(kept)
 				var battle = game
-				await battle.banner.handover(0, battle.banner.handover_seconds).finished
+				await battle.banner.handover(0, battle.banner.handover_seconds, drew).finished
 				if is_instance_valid(battle) and battle == game and peer:
 					game.handing_over = false
 					game.stage = game.Stage.PLAN
@@ -361,7 +362,8 @@ func publish(next:String) -> void:
 	var expose:bool = phase == "result" and visible_orders[2] == o.REVEAL
 	snapshot.rpc_id(guest,{
 		"rev":revision,"phase":phase,"round":game.round_number,"side":game.side,
-		"balance":game.balance,"stage":game.stage,"cost":game.resolving_cost,
+		"balance":game.balance,"overdraft":game.overdraft,"stage":game.stage,"cost":game.resolving_cost,
+		"gain":game.resolving_gain,"transport":game.transport_gain,
 		"siege":game.resolving_siege,"board":board,"hp":[game.castles[0].hp,game.castles[1].hp],
 		"hand":game.red.hand,"deck":game.red.deck.size(),"discard":game.red.discard.size(),
 		"opponent":game.blue.hand.size(),"pile":game.blue.deck.size(),
@@ -376,6 +378,7 @@ func snapshot(state:Dictionary) -> void:
 	var first := revision == 0
 	var replaced:int = game.swaps.size() if phase == "opening" else 0
 	var before:int = game.red.hand.size()
+	var previous_hand_size:int = game.players[state.side].hand.size()
 	if first:
 		print("LAN: red received match state")
 	revision = state.rev
@@ -388,9 +391,13 @@ func snapshot(state:Dictionary) -> void:
 	game.round_number = state.round
 	game.side = state.side
 	game.balance = state.balance
+	game.overdraft = state.overdraft
 	game.stage = state.stage
 	game.handing_over = phase == "handover"
 	game.resolving_cost = state.cost
+	game.resolving_gain = state.gain
+	game.transport_gain = state.transport
+	game.pending_transport = state.transport if game.handing_over else 0
 	game.resolving_siege = state.siege
 	game.red.hand.assign(state.hand)
 	# Only sizes are sent for hidden piles. Remove any previous reveal before resizing.
@@ -445,7 +452,9 @@ func snapshot(state:Dictionary) -> void:
 	if first or replaced or (state.hand.size() > before and phase != "result"):
 		game.animate_draw(0 if first else before-replaced)
 	if phase == "handover":
-		game.banner.handover(game.side, game.banner.handover_seconds)
+		game.show_transport()
+		var drew:bool = game.players[game.side].hand.size() > previous_hand_size
+		game.banner.handover(game.side, game.banner.handover_seconds, drew)
 
 func show_phase() -> void:
 	var o = game.orders
@@ -494,6 +503,9 @@ func cue(kind:String,index:int,dest:int,title:String,flag:bool,landing := -1) ->
 		game.banner.present(game.side,actor + title,0.72)
 		return
 	var origin = game.slots[index]
+	if kind == "capture":
+		game.show_capture(origin,flag,dest)
+		return
 	if kind == "card":
 		var spell = game.types[dest]
 		var token := revision

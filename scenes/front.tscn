@@ -2,6 +2,8 @@
 
 [ext_resource type="Script" uid="uid://ddgjytp4rvjnx" path="res://scripts/cards/stats.gd" id="5"]
 [ext_resource type="Script" uid="uid://dr7d4fm7r15r6" path="res://scripts/presentation/hud/action_banner.gd" id="banner"]
+[ext_resource type="Script" uid="uid://bea470iexsbpj" path="res://scripts/presentation/hud/sword_clash.gd" id="clash"]
+[ext_resource type="AudioStream" uid="uid://ueul3g24ykyg" path="res://assets/audio/sword_clash.wav" id="sword_impact"]
 [ext_resource type="Script" uid="uid://bpkvbq648byie" path="res://scripts/front/front.gd" id="game"]
 [ext_resource type="Script" uid="uid://cikthb60nedya" path="res://scripts/presentation/hud/momentum.gd" id="gauge"]
 [ext_resource type="Script" uid="uid://bj4hmckp1og76" path="res://scripts/presentation/cards/card_motion.gd" id="motion"]
@@ -51,8 +53,21 @@ battlefield = true
 
 [node name="HUD" type="CanvasLayer" parent="." unique_id=1320107023]
 
+[node name="SwordClash" type="Node2D" parent="HUD"]
+visible = false
+z_index = 32
+texture_filter = 1
+position = Vector2(640, 360)
+scale = Vector2(2, 2)
+script = ExtResource("clash")
+
+[node name="Impact" type="AudioStreamPlayer" parent="HUD/SwordClash"]
+process_mode = 3
+stream = ExtResource("sword_impact")
+volume_db = -4.0
+
 [node name="Momentum" type="Node2D" parent="HUD" unique_id=2135455809]
-position = Vector2(640, 62)
+position = Vector2(640, 552)
 script = ExtResource("gauge")
 
 [node name="CardMotion" type="Node2D" parent="HUD" unique_id=889935133]

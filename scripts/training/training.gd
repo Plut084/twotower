@@ -47,7 +47,7 @@ func replay() -> void:
 func can_confirm_lesson() -> bool:
 	if stage == Stage.EXCHANGE:
 		return lesson == Lessons.Lesson.KEEP and swaps == [3]
-	return stage == Stage.PLAN and lesson in [Lessons.Lesson.PASS,Lessons.Lesson.REGROUP]
+	return stage == Stage.PLAN and lesson in [Lessons.Lesson.YIELD_DRAW,Lessons.Lesson.PASS,Lessons.Lesson.REGROUP,Lessons.Lesson.YIELD_DASH]
 
 
 func confirm() -> void:
@@ -56,9 +56,10 @@ func confirm() -> void:
 	lesson += 1
 	super.confirm()
 	if lesson == Lessons.Lesson.DEPLOY:
-		# 标准换牌流程会洗牌；仅固定演练下一次抽牌。
-		blue.deck.erase(3)
-		blue.deck.append(3)
+		# 首回合可能已经自动抽到第二张火球术。
+		if 3 in blue.deck:
+			blue.deck.erase(3)
+			blue.deck.append(3)
 		status.text = "圣光术已换成火球术，换牌不消耗战势。"
 
 
@@ -91,7 +92,6 @@ func refresh_ui() -> void:
 	super.refresh_ui()
 	if stage == Stage.EXCHANGE:
 		status.hide()
-		forecast.hide()
 	_training_overlay.warning = 0
 	coach.visible = stage != Stage.END
 	if stage == Stage.END:
@@ -115,8 +115,7 @@ func inspect_piece(_index: int, _cell) -> void:
 func update_forecast(point: Vector2, over_card: int, cell) -> void:
 	if stage == Stage.PLAN:
 		if (over_card >= 0 and blue.hand[over_card] != Lessons.STEPS[lesson][3]) or (advance.disabled and advance.get_global_rect().has_point(point)):
-			gauge.preview(99)
-			forecast.text = "本步请跟随金色标记"
+			gauge.clear_preview()
 			return
 	super.update_forecast(point,over_card,cell)
 

@@ -2,8 +2,8 @@ extends RefCounted
 
 const Controller = preload("res://scripts/training/training.gd")
 const Lessons = preload("res://scripts/training/training_lessons.gd")
-const TITLES := ["破城演练","卡牌区","作战区域","战势条","蓝方专属","红方专属","双方公共"]
-const AREAS := [Rect2(994,155,256,405),Rect2(16,578,1248,127),Rect2(316,172,648,346),Rect2(294,6,692,97)]
+const TITLES := ["破城演练","卡牌区","作战区域","战势火种","蓝方专属","红方专属","双方公共"]
+const AREAS := [Rect2(994,155,256,405),Rect2(16,578,1248,127),Rect2(316,172,648,346),Rect2(308,522,664,56)]
 const PANELS := [Rect2(406,210,524,270),Rect2(378,266,524,270),Rect2(978,172,290,346),Rect2(378,146,524,270)]
 const COPY = preload("res://scripts/training/intro.gd").TEXT
 const HIGHLIGHT := Color("#ffda8a")
@@ -122,7 +122,7 @@ func show_info(open: bool, index := -1) -> void:
 		proceed.position = box.size-Vector2(154,68)
 		proceed.text = {2:"开始演练",3:"继续",6:"继续",-1:"返回演练"}.get(page,"下一页")
 		training.briefing.queue_redraw()
-	for item in [training.phase,training.gauge,training.forecast]:
+	for item in [training.phase,training.gauge]:
 		item.z_index = 0 if training.briefing.visible else 5
 	warning = 0
 	update_coach()
@@ -253,9 +253,6 @@ func update(delta: float) -> void:
 	if training.coach.visible:
 		position_coach(focus)
 		more.visible = not training.dragging
-	var selecting := training.selected >= 0 or training.source != null
-	var over_action := focus.size.x > 150 and focus.has_point(training.get_viewport().get_mouse_position())
-	training.forecast.visible = training.coach.visible and training.stage == training.Stage.PLAN and (selecting or over_action) and not training.forecast.text.is_empty()
 	training.mask.visible = focus.has_area()
 	if training.mask.visible:
 		var area := lit_area(focus)

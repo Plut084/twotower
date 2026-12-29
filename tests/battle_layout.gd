@@ -39,7 +39,7 @@ func check_hand_hover(game) -> void:
 		check(moved.position.x == box.position.x + 60 and moved.position.y > box.position.y,"同一张牌内移动鼠标时详情应跟随")
 		for rect in [box,moved]:
 			check(root.get_visible_rect().encloses(rect),"悬停详情越出窗口")
-			check(not rect.intersects(HAND) and not rect.intersects(game.forecast.get_rect()),"悬停详情遮挡手牌或战势预览")
+			check(not rect.intersects(HAND) and not rect.intersects(Rect2(game.gauge.position+game.gauge.AREA.position,game.gauge.AREA.size)),"悬停详情遮挡手牌或战势预览")
 	game._front_input.update_pointer(Vector2(20,20))
 	check(not game.details.visible,"移开鼠标后详情应隐藏")
 
@@ -114,7 +114,8 @@ func run() -> void:
 			check(item.card_range() in hud.detail_values.text and item.instruction() in hud.detail_body.text,game.card_name(kind)+" · 悬停范围和完整施法说明")
 		else:
 			var ability: String = game.rules.ability(kind,true)
-			check("射程" in hud.detail_values.text and (ability.is_empty() or ability in hud.detail_body.text),game.card_name(kind)+" · 悬停射程与能力")
+			var label := "射程" if item.attack else "无法攻击"
+			check(label in hud.detail_values.text and (ability.is_empty() or ability in hud.detail_body.text),game.card_name(kind)+" · 悬停射程与能力")
 		var action: int = game.effect_of(kind)
 		check(game.Tactics.action_target(action) in hud.detail_action.text and game.tactics.describe(action) in hud.detail_action.text,game.card_name(kind)+" · 悬停目标与效果")
 		game.status.text = game.card_hint(kind)
@@ -123,6 +124,7 @@ func run() -> void:
 	game.mine.hand.assign([0,1,2,8,10,12,13,14])
 	game.selected = 0
 	game.refresh_ui()
+	check(game.gauge.position.y + game.gauge.AREA.end.y < game.card_position(0).y-5,"战势条需避开选中手牌上方的双层描边")
 	for i in game.cards.size():
 		check(HAND.encloses(game.hand_hitbox(i)),"满手牌超出操作区")
 	check_hand_hover(game)
@@ -139,7 +141,7 @@ func run() -> void:
 	check(not game.details.visible,"关闭效果说明后悬停不应显示详情")
 	game.show_details = true
 	game.update_forecast(game.cards[0].position,0,null)
-	check(game.forecast.visible and game.forecast.get_rect().end.y < HAND.position.y,"单机战势预览缺失或遮挡手牌")
+	check(game.gauge.visible and game.gauge.position.y + game.gauge.AREA.position.y >= BOARD.end.y and game.gauge.position.y + game.gauge.AREA.end.y < game.card_position(0).y,"单机战势预览缺失或遮挡手牌")
 	game.clear_selection()
 	game.stage = game.Stage.EXCHANGE
 	game.refresh_ui()

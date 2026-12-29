@@ -9,6 +9,10 @@ var kind := 0:
 	set(value):
 		kind = value
 		queue_redraw()
+var delivery := 0.0:
+	set(value):
+		delivery = value
+		queue_redraw()
 var aim := 0.0
 var side := 0:
 	set(value):
@@ -172,6 +176,39 @@ func _blade(origin: Vector2, beat: float, axe: bool) -> void:
 		stamp(Art.FIST, -3, -2)
 
 
+func _porter(beat: float) -> void:
+	var raise := smoothstep(0.0,0.36,delivery) * (1.0-smoothstep(0.64,1.0,delivery))
+	var back := Vector2(1.0,-beat*beat-0.7*breath+0.6*raise)
+	draw_set_transform(back+Vector2(-9,-7),-0.08+beat*0.07)
+	stamp(Art.PACK,-7,-10)
+	draw_set_transform(back+Vector2(-10,-19-absf(beat)),beat*0.09)
+	stamp(Art.BEDROLL,-7,-3)
+	draw_set_transform(back)
+	stamp(Art.JERKIN,-5,-13)
+	draw_set_transform(back+Vector2(2,-0.3*breath+0.3*beat))
+	stamp(Art.PORTER_CAP,-9,-24)
+	# 一手扣住背带，另一手举灯。灯座绕提环摆动。
+	_arm(back+Vector2(-5,-11),back+Vector2(-1,-7))
+	draw_set_transform(back)
+	stamp(Art.MITT,-4,-9)
+	var hand := back+Vector2(10+beat+2*raise,-10-8*raise+0.4*breath)
+	_arm(back+Vector2(4,-7),hand)
+	draw_set_transform(hand,0.22*beat+0.09*breath-0.14*raise)
+	draw_circle(Vector2(0,5),5.0+3*raise,Color("#ffb538",0.13+0.15*raise))
+	stamp(Art.LANTERN,-3,0)
+	stamp(Art.MITT,-2,-2)
+	if delivery > 0.0 and delivery < 1.0:
+		draw_set_transform(hand)
+		var pulse := sin(PI*delivery)
+		diamond(0,6,2,3,Color(LIGHT,pulse))
+		for i in 3:
+			var t := clampf((delivery-0.12*i)*1.35,0,1)
+			var x := roundi((i-1)*4.0*sin(PI*t))
+			var y := roundi(2-15*t)
+			diamond(x,y,1,2,Color("#ffe282",sin(PI*t)))
+			block(x,y,1,1,Color(LIGHT,sin(PI*t)))
+
+
 func _draw() -> void:
 	var phase := stride * TAU
 	var beat := sin(phase)
@@ -179,6 +216,9 @@ func _draw() -> void:
 		_cavalry(phase, beat)
 		return
 	_boots(phase, beat)
+	if kind == 15:
+		_porter(beat)
+		return
 	var lean := -swing if kind == 1 else swing * 1.7
 	var origin := Vector2(lean, -beat * beat - 0.6 * breath)
 	var head := origin + Vector2(lean * 0.65, 0.2 * beat - 0.2 * breath)

@@ -38,28 +38,25 @@ func _draw() -> void:
 	draw_set_transform(fixed)
 	draw_command_panel()
 	draw_zone_labels()
-	block(0,0,640,55,Color("#0e1027f8"))
-	block(0,54,640,1,Color("#aa8057"))
+	block(0,0,640,39,Color("#0e1027f8"))
+	block(0,38,640,1,Color("#aa8057"))
+	diamond(303,19,3,3,LIGHT)
 	for side in 2:
 		draw_set_transform(Vector2(640*side,0) + fixed,0,Vector2(1-2*side,1))
 		var tint: Color = TEAM_COLOR[side]
-		for row in 54:
-			var width := 142-maxi(0,row-36)
-			block(0,row,width,1,TEAM_DEEP[side].lerp(OBSIDIAN,0.31+row*0.009))
+		for row in 38:
+			var width := 198-maxi(0,row-20)
+			block(0,row,width,1,TEAM_DEEP[side].lerp(OBSIDIAN,0.31+row*0.011))
 			block(width,row,1,1,tint.darkened(0.34))
-		block(0,53,126,1,tint)
-		block(11,0,32,36,OBSIDIAN)
-		diamond(27,36,16,13,OBSIDIAN)
-		block(12,0,30,36,GOLD)
-		diamond(27,36,15,11,LIGHT)
-		block(13,0,28,35,TEAM_DEEP[side])
-		diamond(27,35,14,10,TEAM_DEEP[side])
-		for x in [15,38]:
-			block(x,0,1,36,tint.darkened(0.35))
-			diamond(x,35,1,1,LIGHT)
-		draw_crest(side,Rect2(15,12,24,18))
-		block(164,8,69,1,Color("#795b50"))
-		diamond(288,8,2,2,GOLD)
+		block(0,37,181,1,tint)
+		block(10,0,32,26,OBSIDIAN)
+		diamond(26,25,16,13,OBSIDIAN)
+		block(11,0,30,26,GOLD)
+		diamond(26,25,15,11,LIGHT)
+		block(12,0,28,25,TEAM_DEEP[side])
+		diamond(26,25,14,10,TEAM_DEEP[side])
+		draw_crest(side,Rect2(14,5,24,18))
+		block(203,19,34,1,Color("#795b50"))
 	draw_set_transform(Vector2.ZERO)
 
 

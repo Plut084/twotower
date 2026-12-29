@@ -153,6 +153,7 @@ func hand_row(player,y: int,selectable := false) -> void:
 			mark.reparent(face,false)
 			mark.hide()
 			var button := Button.new()
+			ButtonAudio.set_kind(button,ButtonAudio.Kind.CARD)
 			button.flat = true
 			button.size = face.size
 			button.focus_mode = Control.FOCUS_NONE

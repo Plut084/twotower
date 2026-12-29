@@ -12,7 +12,7 @@ config_version=5
 
 config/name="双堡对阵"
 run/main_scene="res://scenes/court.tscn"
-config/features=PackedStringArray("4.8")
+config/features=PackedStringArray("4.7")
 
 [display]
 

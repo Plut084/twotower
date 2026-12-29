@@ -6,6 +6,11 @@
 [ext_resource type="Script" uid="uid://dvssat3x27ws0" path="res://scripts/presentation/field/valley.gd" id="4"]
 [ext_resource type="AudioStream" uid="uid://d3h0sgj103so3" path="res://assets/audio/twin_keeps_at_dusk.ogg" id="5_music"]
 [ext_resource type="Script" uid="uid://cboggb63dto8j" path="res://scripts/court/menu_music.gd" id="6_music"]
+[ext_resource type="AudioStream" uid="uid://bifqcmhi4j6iv" path="res://assets/audio/mistwatch.ogg" id="7_battle_music"]
+[ext_resource type="AudioStream" uid="uid://bgxi2iyywq5ry" path="res://assets/audio/lanterns_harmonica.ogg" id="8_street_music"]
+[ext_resource type="Script" uid="uid://df0b2y8yua3lq" path="res://scripts/court/ui/button_audio.gd" id="9_button_audio"]
+[ext_resource type="AudioStream" uid="uid://5x1atrpuwhg1" path="res://assets/audio/button_down.wav" id="10_down"]
+[ext_resource type="AudioStream" uid="uid://8uje77lw3jjs" path="res://assets/audio/button_confirm.wav" id="11_confirm"]
 
 [node name="Court" type="Node" unique_id=1570857266]
 process_mode = 3
@@ -18,6 +23,30 @@ process_mode = 1
 stream = ExtResource("5_music")
 volume_db = -2.0
 script = ExtResource("6_music")
+
+[node name="StreetMusic" type="AudioStreamPlayer" parent="."]
+process_mode = 3
+stream = ExtResource("8_street_music")
+volume_db = -2.0
+script = ExtResource("6_music")
+
+[node name="BattleMusic" type="AudioStreamPlayer" parent="."]
+process_mode = 3
+stream = ExtResource("7_battle_music")
+volume_db = -5.0
+script = ExtResource("6_music")
+
+[node name="ButtonAudio" type="AudioStreamPlayer" parent="."]
+volume_db = -6.0
+script = ExtResource("9_button_audio")
+default_down = ExtResource("10_down")
+default_sound = ExtResource("11_confirm")
+
+[node name="ToStreet" type="AudioStreamPlayer" parent="."]
+volume_db = -6.0
+
+[node name="ToBattle" type="AudioStreamPlayer" parent="."]
+volume_db = -6.0
 
 [node name="Menus" type="CanvasLayer" parent="." unique_id=1168332780]
 layer = 12

@@ -4,6 +4,14 @@ const GAME = preload("res://scenes/front.tscn")
 const TRAINING = preload("res://scenes/training.tscn")
 const Frame = preload("res://scripts/court/ui/court_frame.gd")
 const Cinematic = preload("res://scripts/presentation/cinematics/cinematic.gd")
+const Music = preload("res://scripts/court/menu_music.gd")
+const OPENING_FADE := 0.45
+const TOWN_CROSSFADE := 2.0
+const TO_BATTLE_OUT := 1.58
+const TO_BATTLE_DELAY := 0.25
+const TO_BATTLE_IN := 2.30
+const FROM_BATTLE_FADE := 1.85
+const FROM_BATTLE_DELAY := 0.68
 const GOLD := Color("#ffdc93")
 const PAPER := Color("#fff0ce")
 const MUTED := Color("#c4c1d2")
@@ -12,7 +20,10 @@ const RED := Color("#ffa18d")
 const SPEEDS := [0.6,0.8,1.2]
 var prefs_path := "user://court.cfg"
 @onready var page = $Menus/Page
-@onready var menu_music = $MenuMusic
+@onready var menu_music: Music = $MenuMusic
+@onready var street_music: Music = $StreetMusic
+@onready var battle_music: Music = $BattleMusic
+var _music_target: Music
 var game
 var link = preload("res://scripts/court/duel.gd").new()
 var screen := ""
@@ -24,7 +35,7 @@ var font := SystemFont.new()
 var bold := SystemFont.new()
 var rules
 var tactics
-var handover_minimum: int
+var overdraft_limit: int
 var pass_points: int
 var transition: Tween
 var intro: Cinematic
@@ -45,7 +56,7 @@ func _ready() -> void:
 	var model = GAME.instantiate()
 	rules = model.rules
 	tactics = model.tactics
-	handover_minimum = model.minimum
+	overdraft_limit = model.OVERDRAFT_LIMIT
 	pass_points = model.pass_value
 	_card_catalog.load_cards(model)
 	model.free()
@@ -54,7 +65,7 @@ func _ready() -> void:
 		speed = clampi(cfg.get_value("game","speed",1),0,2)
 		hints = cfg.get_value("game","hints",true)
 		fullscreen = cfg.get_value("game","fullscreen",false)
-		menu_music.volume_percent = int(cfg.get_value("audio","music_volume",100))
+		set_music_volume(int(cfg.get_value("audio","music_volume",100)))
 		if fullscreen:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	show_page("home")
@@ -121,6 +132,7 @@ func frame(rect: Rect2, tint:=Color("#bd955f"), parent=page):
 
 func button(value: String, rect: Rect2, callback: Callable, primary:=false, px:=20):
 	var b := Frame.new()
+	ButtonAudio.set_kind(b,ButtonAudio.Kind.BUTTON)
 	b.primary = primary
 	b.accent = GOLD if primary else Color("#b59060")
 	b.position = rect.position
@@ -138,6 +150,38 @@ func nav(value: String, rect: Rect2, to: String, primary:=false):
 	return button(value,rect,show_page.bind(to),primary)
 
 
+func switch_music(target: Music) -> void:
+	if target == _music_target:
+		return
+	# 若上一次切换尚未结束，以当前仍占主导的曲目为准。
+	var previous: Music
+	for player in [menu_music, street_music, battle_music]:
+		if player != target and player.playing and (not previous or player.fade_level > previous.fade_level):
+			previous = player
+	_music_target = target
+	var entering := target == battle_music
+	var leaving := previous == battle_music
+	var fade_out := TOWN_CROSSFADE
+	var fade_in := TOWN_CROSSFADE
+	var delay := 0.0
+	if not previous:
+		fade_in = OPENING_FADE
+	elif entering:
+		fade_out = TO_BATTLE_OUT
+		delay = TO_BATTLE_DELAY
+		fade_in = TO_BATTLE_IN
+	elif leaving:
+		fade_out = FROM_BATTLE_FADE
+		delay = FROM_BATTLE_DELAY
+		fade_in = FROM_BATTLE_FADE
+
+	# 连续切换时取消所有旧计划，包括尚未开始的延迟播放。
+	for player in [menu_music, street_music, battle_music]:
+		if player != target:
+			player.fade_out(fade_out if player == previous else 0.20, entering or leaving)
+	target.fade_in(fade_in, delay, null if entering or leaving else previous)
+
+
 func show_page(next: String, animate:=true) -> void:
 	if intro:
 		close_opening()
@@ -152,7 +196,11 @@ func show_page(next: String, animate:=true) -> void:
 	Engine.time_scale = SPEEDS[speed] if next == "battle" and not game.net else 1.0
 	$Menus.visible = next != "battle"
 	$Menus/Valley.visible = game == null
-	menu_music.set_active(game == null)
+	# 只在切换地点时换曲。兵营、图鉴和暂停菜单沿用所在地点的音乐。
+	if game == null:
+		switch_music(menu_music)
+	elif next in ["street","battle"]:
+		switch_music(street_music if next == "street" else battle_music)
 	$Menus/Shade.visible = next not in ["home","street"]
 	for child in page.get_children():
 		page.remove_child(child)
@@ -164,6 +212,8 @@ func show_page(next: String, animate:=true) -> void:
 	match next:
 		"home": _court_pages.home()
 		"street": street.build_menu()
+		"drill_ground": _court_pages.drill_ground()
+		"arcane_tower": _court_pages.arcane_tower()
 		"online": link.lobby()
 		"pause": _court_pages.pause_menu()
 		"settings": _court_pages.settings()
@@ -196,6 +246,7 @@ func start(training := false, online := false, from_street := false, retry_deck:
 	game.show_details = hints
 	game.menu_requested.connect(pause_game)
 	game.catalog_requested.connect(show_page.bind("cards"))
+	game.card_pressed.connect($ButtonAudio.play_card)
 	$Battle.add_child(game)
 	if not training:
 		game.match_starting.connect(_prepare_deck)
@@ -246,6 +297,7 @@ func back() -> void:
 				show_page("home")
 			else:
 				street.travel(false)
+		"drill_ground","arcane_tower": show_page("street")
 		"prepare":
 			if street:
 				game.selected_deck = _card_catalog.counts.duplicate()
@@ -261,6 +313,8 @@ func back() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if intro:
+		return
 	if street and street.handle_camera_input(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -286,7 +340,8 @@ func accept(which: String) -> void:
 			drop_game()
 			show_page("home")
 		"quit":
-			menu_music.stop()
+			for player in [menu_music, street_music, battle_music]:
+				player.shutdown()
 			# Let the audio thread release the stream before the engine shuts down.
 			await get_tree().create_timer(AudioServer.get_time_to_next_mix()).timeout
 			await get_tree().process_frame
@@ -306,6 +361,12 @@ func change_setting(i: int, value: int) -> void:
 	show_page("settings",false)
 	page.get_node("Choice%d_%d" % [i,value]).grab_focus()
 	save_settings()
+
+
+func set_music_volume(percent: int) -> void:
+	menu_music.volume_percent = percent
+	street_music.volume_percent = percent
+	battle_music.volume_percent = percent
 
 
 func save_settings() -> void:

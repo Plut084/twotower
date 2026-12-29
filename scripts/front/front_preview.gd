@@ -25,7 +25,9 @@ func unit_summary(cell) -> String:
 	elif front.moved.has(cell.unit):
 		movement = "[move]已移动"
 	var attack := "[attack]攻击已用" if front.spent_attack.has(cell.unit) else "[attack]可攻击"
-	if front.newly_deployed.has(cell.unit):
+	if cell.unit.stats.attack == 0:
+		attack = ("回合开始 [momentum]+1 · " if front.rules.transport_enabled else "") + "被击破时敌方 [momentum]+1"
+	elif front.newly_deployed.has(cell.unit):
 		attack = "新兵待命 · 不能攻击"
 	return "%s %s    %s    %s    %s" % [coordinate(cell),front.card_name(cell.card_kind),cell.unit.stats.card_preview(reach,cell.unit.hp),movement,attack]
 
@@ -190,6 +192,8 @@ func combat_preview(origin, target) -> String:
 	elif origin.unit.boon == front.Tactics.ICE:
 		text += " · 击后 [frost]冻结"
 	if not front.can_counter(target, origin):
+		if target.unit.stats.attack == 0:
+			return text + "   ·   无法反击"
 		return text + ("   ·   冻结，无法反击" if target.unit.frozen else "   ·   射程外，不反击")
 	var back := maxi(0,origin.unit.incoming(front.counter_power(origin,target))-gain)
 	var left := maxi(0, origin.unit.hp - back)
@@ -274,10 +278,13 @@ func draw_indicators() -> void:
 		if cell.available:
 			front.overlay.draw_rect(Rect2(p+Vector2(2,3),Vector2(40,30)),Color("#ff9573") if unit.team != front.local_team else Color("#77efa6"),false,2)
 		if not show_area and unit.team == front.side and front.stage != front.Stage.END:
-			var mobile: bool = front._front_targeting.mobile(cell)
+			var mobile: bool = front._front_targeting.mobile(cell) and front.can_pay(front.step_price(cell))
 			var armed: bool = front.ready_unit(cell) and not front.spent_attack.has(unit)
 			var dim := Color(0.35,0.35,0.45,0.6)
 			front.overlay.draw_texture_rect(Icons.texture("move"),Rect2(p+Vector2(36,11),Vector2(8,8)),false,Color.WHITE if mobile else dim)
+			if unit.stats == front.Rules.PORTER:
+				front.overlay.draw_texture_rect(Icons.texture("momentum"),Rect2(p+Vector2(36,20),Vector2(8,8)),false)
+				continue
 			front.overlay.draw_texture_rect(Icons.texture("attack"),Rect2(p+Vector2(36,20),Vector2(8,8)),false,Color.WHITE if armed else dim)
 	if front.dash_origin and front.aim:
 		front.overlay.draw_dashed_line(front.overlay.to_local(front.dash_origin.global_position)+Vector2(22,17),front.overlay.to_local(front.aim.global_position)+Vector2(22,17),Color("#8af9bf"),2,4)
@@ -307,105 +314,47 @@ func draw_indicators() -> void:
 			front.overlay.draw_line(tip, tip - direction.rotated(angle)*6, tint, 2)
 
 
-func base_preview_cost(kind: int) -> int:
-	if front.slots.any(func(c): return not front.uses_attachment_or_command(kind,c) and front.card_target(kind,c)):
-		return front.cost_of(kind)
-	return front.attachment_or_command_cost(kind)
-
-
 func update_forecast(point: Vector2, over_card: int, cell) -> void:
-	var ghost := 99
-	var message := ""
+	if front._front_hud.show_prompts:
+		var selecting := front.selected >= 0 or front.source != null
+		front.status.visible = selecting and front.stage == front.Stage.PLAN and not front.banner.visible and not front.status.text.is_empty()
 	var cost := -1
-	var lethal := false
-	var attacking := false
-	if front.net and not front.can_input() and front.stage in [front.Stage.EXCHANGE,front.Stage.PLAN]:
-		message = "等待对方确认" if front.stage == front.Stage.EXCHANGE else "等待对方行动"
-	elif front.stage == front.Stage.EXCHANGE:
-		message = "点选想换掉的手牌，或直接保留全部" if front.swaps.is_empty() else "已选 %d 张   ·   再次点击可取消   ·   换牌不消耗战势" % front.swaps.size()
-	elif front.stage == front.Stage.BATTLE:
-		if front.handing_over:
-			message = "行动权交接中"
-		elif front.resolving_cost > 0 or front.resolving_siege:
-			cost = front.resolving_cost
-			lethal = front.resolving_siege
-	elif front.stage == front.Stage.PLAN:
+	var gain := 0
+	if front.stage == front.Stage.BATTLE and not front.handing_over and not front.resolving_siege:
+		cost = front.resolving_cost
+		gain = front.resolving_gain
+	elif front.stage == front.Stage.PLAN and front.can_input():
 		if not front.dragging and front.advance.get_global_rect().has_point(point):
-			ghost = front.pass_value if front.side == 0 else -front.pass_value
-			message = "主动让权  ·  对方获得 %d 点战势" % front.pass_value
-		elif not front.dragging and front.supply_button.get_global_rect().has_point(point):
+			front.gauge.preview_pass()
+			return
+		if not front.dragging and front.supply_button.get_global_rect().has_point(point):
 			if not front.supply_button.disabled:
 				cost = front.supply_price()
-			else:
-				message = "手牌已满，请先出牌" if front.mine.hand.size() >= front.rules.hand_limit else "当前无牌可抽"
-		elif over_card >= 0:
-			var kind: int = front.mine.hand[over_card]
-			if front.card_enabled(kind):
-				cost = base_preview_cost(kind)
-			else:
-				message = "当前没有可用目标"
-		elif front.selected >= 0:
-			if front.aim:
-				cost = front.target_cost(front.mine.hand[front.selected],front.dash_origin if front.dash_origin else front.aim)
-			elif front.dash_origin:
-				message = "选择落点  ·  [cost]%d" % front.target_cost(front.mine.hand[front.selected],front.dash_origin)
-			elif cell or front.dragging or front.on_castle(point):
-				message = "请选择高亮目标"
-			elif front.card_enabled(front.mine.hand[front.selected]):
-				cost = base_preview_cost(front.mine.hand[front.selected])
+		elif over_card >= 0 or front.selected >= 0:
+			var kind: int = front.mine.hand[over_card if over_card >= 0 else front.selected]
+			var target = front.dash_origin if front.dash_origin else front.aim
+			if over_card < 0 and target:
+				cost = front.target_cost(kind,target)
+				gain = front._front_targeting.spell_captures(kind,target)
+				if front.effect_of(kind) == front.Tactics.TRANSFER and front.uses_attachment_or_command(kind,target):
+					gain = front.Tactics.TRANSFER_GAIN
+			elif (over_card >= 0 or (not cell and not front.dragging)) and front.card_enabled(kind):
+				var direct := front.slots.any(func(c): return not front.uses_attachment_or_command(kind,c) and front.card_target(kind,c))
+				var command := front.slots.any(func(c): return front.uses_attachment_or_command(kind,c) and front.card_target(kind,c))
+				if not (direct and command and (front.cost_of(kind) != front.attachment_or_command_cost(kind) or front.effect_of(kind) == front.Tactics.TRANSFER)):
+					cost = front.cost_of(kind) if direct else front.attachment_or_command_cost(kind)
+					if command and front.effect_of(kind) == front.Tactics.TRANSFER:
+						gain = front.Tactics.TRANSFER_GAIN
 		elif front.source and front.aim:
-			var siege: bool = front.aim == front.castles[1-front.local_team]
-			attacking = front.can_strike(front.source,front.aim)
-			if attacking:
-				cost = front.attack_price(siege,front.source)
+			if front.can_strike(front.source,front.aim):
+				cost = front.attack_price(front.aim == front.castles[1-front.side],front.source)
+				gain = front._front_targeting.strike_captures(front.source,front.aim)
 			elif front.can_pray(front.source,front.aim):
 				cost = front.Tactics.PRAYER_COST
 			else:
 				cost = front.step_price(front.source)
-			lethal = siege and front.aim.hp <= front.strike_power(front.source.unit,front.aim)
-		else:
-			if front.source and front.has_attacked(front.source.unit):
-				message = "该士兵已攻击，本阶段不能移动或突进"
-			elif front.balance == 0:
-				message = "战势归零，仍可行动   ·   越过零点后换手"
-			elif front.source:
-				message = "点选高亮目标   ·   右键取消"
-			elif not front.slots.any(func(s): return s.unit and s.unit.team == front.local_team):
-				message = "将士兵牌拖到己方召唤区，或点选手牌再选择目标"
-			else:
-				message = "[move]可移动   ·   [attack]可攻击   ·   右键取消"
-	if front.stage == front.Stage.PLAN and cost >= 0 and (over_card >= 0 or (front.selected >= 0 and not front.aim)):
-		var index := over_card if over_card >= 0 else front.selected
-		var kind: int = front.mine.hand[index]
-		if front.cost_of(kind) != front.attachment_or_command_cost(kind) and not front.dash_origin and not front.advance.get_global_rect().has_point(point) and not front.supply_button.get_global_rect().has_point(point):
-			if front.slots.any(func(c): return front.uses_attachment_or_command(kind,c) and front.card_target(kind,c)) and front.slots.any(func(c): return not front.uses_attachment_or_command(kind,c) and front.card_target(kind,c)):
-				var direct := "敌军施法" if front.types[kind] is Controller.Spell else "空格部署"
-				var action := front.effect_of(kind)
-				if front.types[kind] is Controller.Spell and front.types[kind].attaches_to_enemy():
-					direct = "友军施法"
-				message = "%s [cost]%d   ·   %s [cost]%d" % [direct,front.cost_of(kind),front.Tactics.action_header(action),front.attachment_or_command_cost(kind)]
-				cost = -1
-	if cost >= 0:
-		var outcome := front.after_cost(cost, lethal)
-		ghost = -outcome if front.side == 0 else outcome
-		var actor := "蓝方" if front.side == 0 else "红方"
-		var opponent_name := "红方" if front.side == 0 else "蓝方"
-		message = "%s %d − %d" % [actor, front.balance, cost]
-		if lethal:
-			message += "  ·  城堡被击破，对局结束"
-		elif attacking:
-			message += " = %d  ·  攻击后该士兵本阶段无法移动" % outcome
-		elif outcome == 0:
-			message += " = 0  ·  %s仍可行动" % actor
-		elif outcome > 0:
-			message += " = %d  ·  %s继续行动" % [outcome, actor]
-		else:
-			message += "  ·  越线 %d 点" % (cost - front.balance)
-			message += "  ·  %s%s %d 点" % [opponent_name, "保底" if -outcome > cost - front.balance else "获得", -outcome]
-	if front._front_hud.show_prompts:
-		var selecting := front.selected >= 0 or front.source != null
-		front.status.visible = selecting and front.stage == front.Stage.PLAN and not front.banner.visible and not front.status.text.is_empty()
-		front.forecast.visible = not message.is_empty() and not front.result.visible and not front.orders.visible
-	front.gauge.preview(ghost)
-	if front.forecast.text != message:
-		front.forecast.text = message
+	if cost < 0 or not front.can_pay(cost,gain):
+		front.gauge.clear_preview()
+		return
+	var extra := front.extra_cost(cost,gain)
+	front.gauge.preview(front.after_cost(cost,gain),extra)

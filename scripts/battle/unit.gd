@@ -34,11 +34,12 @@ var lightning_attack := false
 func set_boon(action: int) -> void:
 	boon = action
 	lightning_move = action == Tactics.LIGHTNING
-	lightning_attack = action == Tactics.LIGHTNING
+	lightning_attack = action == Tactics.LIGHTNING and stats.attack > 0
 	queue_redraw()
 
 func lightning_shield_ready() -> bool:
-	return lightning_move and lightning_attack
+	# 辎重兵只获得移动强化，移动后照常加盾并释放附着位。
+	return lightning_move and (lightning_attack or stats.attack == 0)
 
 
 func trigger_lightning(attack: bool, amount: int) -> void:

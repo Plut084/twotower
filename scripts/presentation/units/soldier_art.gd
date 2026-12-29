@@ -527,3 +527,61 @@ const FLAME := [
 	".ylwly.",
 	"..yyy..",
 ]
+
+# 辎重兵的卷毯、背架和提灯分开绘制，便于行走时错开摆动。
+const PACK := [
+	".############.",
+	"#yyylyyyyyyyg#",
+	"#gorroogyroog#",
+	"#gtttrogyrttg#",
+	"#grrrrogyrrog#",
+	"#gyyyggyygyyg#",
+	"#oggggillsygo#",
+	"#rtttrgyygrtr#",
+	"#rytrrogyortr#",
+	"#grtrrogyrrog#",
+	"#ygggggyggggg#",
+	"#ooooooorooo#.",
+	".###########..",
+]
+
+const BEDROLL := [
+	"..##########..",
+	".#aaauuyuaay#.",
+	"#auuacaycccyb#",
+	"#acbucbybbbyb#",
+	"#bacacngbbbg#.",
+	".#bbbnn####...",
+	"..####........",
+]
+
+const PORTER_CAP := [
+	".....#######......",
+	"...##caaauua#.....",
+	"..#ccuuaaaaca#....",
+	".#bcaaccccbcca#...",
+	".#bgyllyyyyyyg#...",
+	"#nrooogggrrrrro##.",
+	"#gyyyllllyyyyyyyg#",
+	".#ggoo###########.",
+	".#bbcb##uu##uu##..",
+	"..#bca##ww##ww##..",
+	"..#bcca#aa##aa##..",
+	"...#bcca######c#..",
+	"....#caaauuuac#...",
+	".....##ccaaa#.....",
+	".......#####......",
+]
+
+const LANTERN := [
+	"..###..",
+	".#g.y#.",
+	".#g.y#.",
+	"##yyy##",
+	"#oggyg#",
+	"#gywly#",
+	"#ylwly#",
+	"#gllgy#",
+	"#oggyo#",
+	".#####.",
+]

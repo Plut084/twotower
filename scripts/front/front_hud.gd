@@ -18,7 +18,6 @@ const DETAIL_TEXT := DETAIL_WIDTH-32
 
 var discard_count: Label
 var round_label: Label
-var balance_label: Label
 
 var command: Label
 
@@ -40,25 +39,22 @@ func _init(scene: Controller) -> void:
 
 
 func build_hud() -> void:
+	front.gauge.limit = front.OVERDRAFT_LIMIT
+	front.gauge.local_team = front.local_team
 	front.card_discarded.connect(show_discard)
 	front.mine.recycled.connect(front.motion.shuffle_cards)
 	front.mine.overflowed.connect(show_overflow)
 	front.overlay.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	front.overlay.draw.connect(front.draw_indicators)
-	front.phase = front.caption("",Rect2(470,0,340,34),21,front.PAPER)
+	front.phase = front.caption("",Rect2(608,15,180,46),24,front.PAPER)
 	var emphasis := front._battle_hud.font.duplicate() as SystemFont
 	emphasis.font_weight = 700
 	front.phase.add_theme_font_override("font",emphasis)
-	round_label = front.caption("",Rect2(8,0,100,34),18,GOLD)
-	var balance_title := front.caption("战势",Rect2(246,0,50,34),18,front.PAPER)
-	balance_label = front.caption("",Rect2(294,0,28,34),24,Color("#ffd35f"))
-	balance_label.add_theme_font_override("font",emphasis)
-	for label in [round_label,balance_title,balance_label]:
-		label.reparent(front.phase,false)
-	front.energy = front.caption("",Rect2(84,7,178,38),22,BLUE)
-	front.opponent = front.caption("",Rect2(1018,7,178,38),22,RED)
-	front.carry = front.caption("",Rect2(84,55,178,32),16,front.MUTED)
-	front.piles = front.caption("",Rect2(1018,55,178,32),16,front.MUTED)
+	round_label = front.caption("",Rect2(-120,0,110,46),19,GOLD)
+	round_label.reparent(front.phase,false)
+	front.energy = front.caption("",Rect2(85,15,244,46),22,BLUE)
+	front.opponent = front.caption("",Rect2(951,15,244,46),22,RED)
+	front.piles = front.caption("",Rect2(1028,17,172,42),16,front.MUTED)
 	front.status = prompt(Rect2(306,116,668,48),front.PAPER)
 	for i in 3:
 		front.caption(["蓝方召唤区","交战前线","红方召唤区"][i],Rect2(354+192*i,175,188,36),18,[BLUE,GOLD,RED][i])
@@ -69,10 +65,10 @@ func build_hud() -> void:
 		front.caption(str(row+1),Rect2(928,278+84*row,30,28),16,front.GOLD)
 	for i in 2:
 		front.castle_labels.append(front.caption("",Rect2(47+936*i,521,250,36),18,front.PAPER))
-	front.forecast = prompt(Rect2(386,528,508,36),GOLD)
 	command = front.caption("",Rect2(24,583,200,35),20,front.PAPER)
 	hint = front.caption("",Rect2(59,622,68,29),15,BLUE)
 	var deck_button := front.make_button("", Rect2(30,618,98,35))
+	ButtonAudio.set_kind(deck_button,ButtonAudio.Kind.CARD)
 	front.hud.move_child(deck_button, hint.get_index())
 	deck_button.add_theme_stylebox_override("normal",front.button_style(Color("#12182f"),Color("#445270")))
 	deck_button.add_theme_stylebox_override("hover",front.button_style(Color("#243d60"),BLUE))
@@ -106,6 +102,7 @@ func prompt(rect: Rect2, tint: Color) -> EffectText:
 
 
 func decorate(button: Button, primary := false) -> void:
+	ButtonAudio.set_kind(button,ButtonAudio.Kind.BUTTON)
 	var trim := CourtFrame.new()
 	trim.host_button = button
 	trim.primary = primary
@@ -184,7 +181,7 @@ func follow_pointer(point: Vector2) -> void:
 	if front.focus_card >= 0:
 		# Leave the forecast and the whole hand readable.
 		var lift := (front.hand_hitbox(front.focus_card).end.y - point.y) * 0.3
-		var bottom := front.forecast.position.y - 10.0 - lift
+		var bottom: float = front.gauge.position.y - 34.0 - lift
 		position = Vector2(point.x - panel.size.x * 0.5, bottom - panel.size.y)
 	else:
 		position = unit_detail_position(point, panel.size)
@@ -344,14 +341,12 @@ func refresh_ui() -> void:
 	var entering_result := front.stage == front.Stage.END and not front.result.visible
 	front.result.visible = front.stage == front.Stage.END
 	front.phase.visible = not front.result.visible
-	front.forecast.hide()
 	front.status.hide()
 	for button in [front.restart,front.advance,front.supply_button]:
 		button.visible = not front.result.visible
 	var planning := front.stage == front.Stage.PLAN and front.can_input()
 	var team_name := "蓝方" if front.side == 0 else "红方"
 	round_label.text = "第 %d 轮" % front.round_number
-	balance_label.text = str(front.balance)
 	front.phase.text = "起手换牌" if front.stage == front.Stage.EXCHANGE else team_name+"行动"
 	front.phase.add_theme_color_override("font_color",front.PAPER if front.stage == front.Stage.EXCHANGE else (Color("#65dcff") if front.side == 0 else Color("#ff9077")))
 	if front.stage == front.Stage.END:
@@ -366,9 +361,12 @@ func refresh_ui() -> void:
 			ending.play(Cinematic.Shot.VICTORY if won else Cinematic.Shot.DEFEAT,1-front.side)
 	front.energy.text = "蓝军"
 	front.opponent.text = "红军"
-	var attack_text := "攻击已用" if front.source and front.spent_attack.has(front.source.unit) else "攻击 %d" % front.attack_price(front.aim == front.castles[1-front.local_team],front.source)
-	var move_text := "无法移动" if front.source and front.has_attacked(front.source.unit) else "移动 %d" % front.step_price(front.source)
-	front.carry.text = "%s   ·   %s" % [move_text,attack_text]
+	# 联机时将对手牌库放在其阵营一侧，所有权不因行动交接而改变。
+	front.energy.size.x = 244 if front.local_team == 0 else 130
+	front.opponent.size.x = 244 if front.local_team == 1 else 130
+	front.energy.position.x = 85
+	front.opponent.position.x = 951 if front.local_team else 901
+	front.piles.position.x = 1028 if front.local_team == 0 else 206
 	front.piles.text = "手牌 %d    牌库 %d" % [front.players[1-front.local_team].hand.size(),front.players[1-front.local_team].deck.size()]
 	command.text = "手牌   %d / %d" % [front.mine.hand.size(),front.rules.hand_limit]
 	hint.text = "牌库 %d" % front.mine.deck.size()
@@ -377,20 +375,17 @@ func refresh_ui() -> void:
 	front.supply_button.text = "抽 1 张   ·   %d 战势" % front.supply_price()
 	if planning and not front.can_draw(front.mine):
 		front.supply_button.text = "手牌已满" if front.mine.hand.size() >= front.rules.hand_limit else "无牌可抽"
-	front.supply_button.disabled = not planning or not front.can_draw(front.mine)
+	front.supply_button.disabled = not planning or not front.can_draw(front.mine) or not front.can_pay(front.supply_price())
 	front.advance.disabled = not front.can_input()
-	front.advance.text = ["保留全部" if front.swaps.is_empty() else "换掉 %d 张" % front.swaps.size(),"主动让权","行动中","再来一局"][front.stage]
+	front.advance.text = ["保留全部" if front.swaps.is_empty() else "换掉 %d 张" % front.swaps.size(),"结束行动","行动中","再来一局"][front.stage]
 	if front.net:
 		front.restart.text = "退出对战  Esc"
 		front.energy.text = "蓝军 · 我方" if front.local_team == 0 else "蓝军 · 对手"
 		front.opponent.text = "红军 · 我方" if front.local_team == 1 else "红军 · 对手"
-		front.carry.position.x = 84 if front.local_team == 0 else 1018
-		if not planning:
-			front.carry.text = "已确认" if front.net.locked else ("选择换牌" if front.stage == front.Stage.EXCHANGE else ("等待对方" if front.stage == front.Stage.PLAN else "结算中"))
-		front.piles.position.x = 1018 if front.local_team == 0 else 84
 		if front.advance.disabled:
 			front.advance.text = "等待对方" if front.stage != front.Stage.BATTLE else "结算中"
-	front.gauge.move_to(-front.balance if front.side == 0 else front.balance,front.side)
+	if front.stage != front.Stage.EXCHANGE:
+		front.gauge.set_points(front.side,front.balance-front.pending_transport,front.overdraft)
 	for card in front.cards:
 		front.hud.remove_child(card)
 		card.queue_free()
@@ -403,6 +398,5 @@ func refresh_ui() -> void:
 	for cell in front.slots:
 		cell.available = (not aid or (cell.unit and front.uses_attachment_or_command(front.mine.hand[front.selected],cell))) and front.valid_destination(cell)
 	front.overlay.queue_redraw()
-	front.gauge.preview(99)
-	front.forecast.text = ""
+	front.gauge.clear_preview()
 	front.refresh_castles()

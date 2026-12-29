@@ -6,6 +6,7 @@ var played := false
 var last := -1
 var moved := false
 var drew := false
+var last_preview := -1
 
 func _initialize():
 	run.call_deferred()
@@ -48,7 +49,15 @@ func run():
 					g.swaps.append(0)
 				g.confirm()
 				g.confirm()
+			"handover":
+				if g.round_number == 1:
+					assert(g.players[g.side].hand.size() == g.rules.opening_hand + 1, "双方同步首回合补牌")
+				if last_preview >= 0:
+					assert(g.overdraft == 0 and g.balance == last_preview + g.pass_value + g.transport_gain, "接权时结算蓄势、基础恢复和运输")
+					assert(g.gauge.points + g.pending_transport == g.balance, "物资抵达前不增加可用火种")
 			"play":
+				last_preview = g.gauge.incoming
+				assert(g.gauge.points == g.balance and g.gauge.used == g.overdraft)
 				if g.round_number == 1 and not role and not played:
 					g.deploy(g.slots[4],0)
 					g.slots[4].unit.set_boon(g.Tactics.SUNDER)
@@ -56,10 +65,13 @@ func run():
 					g.deploy(g.slots[13],0)
 					g.slots[13].unit.set_boon(g.Tactics.BLESS)
 					g.slots[13].unit.add_shield(8)
+					g.deploy(g.slots[7],15,0)
 					g.deploy(g.slots[8],0)
 					g.slots[8].unit.set_boon(g.Tactics.LIGHTNING)
 					g.slots[8].unit.trigger_lightning(false,4)
 				if g.round_number >= 2:
+					assert(g.slots[7].unit.stats == g.Rules.PORTER)
+					assert(g.gauge.incoming == g.overdraft, "联机蓄势不提前计入基础恢复")
 					assert(g.slots[8].unit.lightning_attack and not g.slots[8].unit.lightning_move and g.slots[8].unit.shield==4)
 					assert(g.slots[4].unit.boon == g.Tactics.SUNDER and g.slots[4].unit.shield == 13)
 					assert(g.slots[13].unit.boon == g.Tactics.BLESS and g.slots[13].unit.shield == 8)

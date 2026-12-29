@@ -6,6 +6,7 @@ const Icon = preload("res://scripts/court/ui/menu_icon.gd")
 const VolumeSlider = preload("res://scripts/court/ui/volume_slider.gd")
 const Emblem = preload("res://scripts/presentation/hud/order_emblem.gd")
 const EffectText = preload("res://scripts/presentation/effect_text.gd")
+const EffectIcons = preload("res://scripts/presentation/effect_icons.gd")
 
 var court: Controller
 var _dragging_volume := false
@@ -53,6 +54,31 @@ func home() -> void:
 	_entry("对战指南",Emblem.ART[6],Rect2(646,506,182,60),court.show_page.bind("guide"))
 	_entry("游戏设置",Icon.GEAR,Rect2(468,654,164,50),court.show_page.bind("settings"))
 	_entry("退出游戏",Icon.DOOR,Rect2(648,654,164,50),court.show_page.bind("quit"))
+
+
+func drill_ground() -> void:
+	_study_page("演武场","士兵指令","command",Rect2(125,102,94,129),Color("#d99952"))
+
+
+func arcane_tower() -> void:
+	_study_page("秘法塔","法术附着","attach",Rect2(240,107,77,124),Color("#ad8bdf"))
+
+
+func _study_page(title: String, subject: String, key: String, region: Rect2, accent: Color) -> void:
+	var panel = court.frame(Rect2(300,190,680,340),accent)
+	var building := Sprite2D.new()
+	building.texture = preload("res://assets/textures/west_street.png")
+	building.region_enabled = true
+	building.region_rect = region
+	building.scale = Vector2(2,2)
+	building.position = Vector2(133,170)
+	panel.add_child(building)
+	court.label(panel,title,Rect2(260,36,350,52),32,court.GOLD,HORIZONTAL_ALIGNMENT_LEFT)
+	court.label(panel,"研习暂未开放",Rect2(260,90,350,32),18,court.MUTED,HORIZONTAL_ALIGNMENT_LEFT)
+	var row = court.frame(Rect2(260,143,366,60),EffectIcons.ICONS[key][1],panel)
+	EffectIcons.place(row,key,Rect2(18,10,40,40))
+	court.label(row,subject,Rect2(76,0,270,60),21,court.PAPER,HORIZONTAL_ALIGNMENT_LEFT)
+	court.button("返回后街  Esc",Rect2(560,434,366,56),court.back,true)
 
 
 func pause_menu() -> void:
@@ -140,7 +166,7 @@ func settings() -> void:
 
 func _music_setting(y: int) -> void:
 	court.label(court.page,"音乐音量",Rect2(254,y,300,36),22,court.PAPER,HORIZONTAL_ALIGNMENT_LEFT)
-	court.label(court.page,"开场与主菜单",Rect2(254,y+39,300,28),16,court.MUTED,HORIZONTAL_ALIGNMENT_LEFT)
+	court.label(court.page,"开场、主菜单、后街与战斗",Rect2(254,y+39,300,28),16,court.MUTED,HORIZONTAL_ALIGNMENT_LEFT)
 	var slider := VolumeSlider.new()
 	slider.name = "MusicVolume"
 	slider.accessibility_name = "音乐音量"
@@ -150,7 +176,7 @@ func _music_setting(y: int) -> void:
 	court.page.add_child(slider)
 	var readout := court.label(court.page,"%d%%" % slider.value,Rect2(944,y,86,70),22,court.GOLD,HORIZONTAL_ALIGNMENT_RIGHT)
 	slider.value_changed.connect(func(value: float):
-		court.menu_music.volume_percent = roundi(value)
+		court.set_music_volume(roundi(value))
 		readout.text = "%d%%" % value
 		if not _dragging_volume:
 			court.save_settings()
@@ -170,8 +196,8 @@ func guide() -> void:
 	heading("对战指南")
 	var chapters := [
 		[30,"攻破城堡","单人对战中你率领蓝方，从左向右进攻。将红方城堡生命降至 0 即可获胜。"],
-		[38,"争夺战势","火焰中的数字表示当前战势，虚线指向预计落点。归零仍可行动，越过零点才换手。\n对方获得越线的点数，至少 %d 点。主动让权会给对方 %d 点。" % [court.handover_minimum,court.pass_points]],
-		[14,"抽牌与换牌","开局点选要换掉的牌，再确认。之后抽 1 张消耗 %d 战势，手牌上限 %d 张。\n空手获得行动权时，免费补 1 张。" % [clampi(court.rules.supply_cost,1,5),court.rules.hand_limit]],
+		[38,"争夺战势","两军共用均衡之火。战势不足时最多借 %d 团。每借一团，敌军下轮就多 1 点战势来反攻。\n中央火炬借火后熄灭，换手时重燃。轮到你时恢复 %d 点战势，算上运输最多 5 点。" % [court.overdraft_limit,court.pass_points]],
+		[14,"抽牌与换牌","开局点选要换掉的牌，再确认。从首回合起，每次轮到你行动时自动免费补 1 张。\n主动抽 1 张消耗 %d 战势。手牌上限 %d 张，满手时跳过自动补牌。" % [clampi(court.rules.supply_cost,1,5),court.rules.hand_limit]],
 		[4,"部署与行军","将士兵放在己方后两列，按横竖步数计算，须距敌军至少 2 格。\n新兵下次接权后可行动。每阶段可先移动再攻击，各一次。主动攻击后本阶段不能再移动或突进。"],
 		[8,"攻击与反击","点击己方士兵，再选目标。主动攻击敌兵和攻城都不消耗战势。\n若你在对方射程内，对方会免费反击，双方伤害同时结算。冻结的士兵无法反击。"],
 		["command","战术指令","将士兵卡拖到友军身上下令。每张牌的两种用法基础消耗相同，军令可单独调整其中一种。\n[shield]坚守增加护盾，[range]援射增加射程，[move]突进还需选择落点。右键可取消选择。"],

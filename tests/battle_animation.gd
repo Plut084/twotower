@@ -171,7 +171,7 @@ func commands() -> void:
 	check(origin.unit.boon == game.Tactics.FIRE and fusions == 0, "部署、法术附着不触发士兵融合")
 	check(casts == prior_casts, "部署、法术附着不触发直接施法动画")
 	game.remove_unit(origin)
-	for kind: int in [0,1,2,12,13,14]:
+	for kind: int in [0,1,2,12,13,14,15]:
 		var action: int = game.effect_of(kind)
 		var label: String = game.Tactics.TITLES[action]
 		game.deploy(origin,0)
@@ -200,6 +200,8 @@ func commands() -> void:
 			check(not origin.unit and unit.shield == game.Tactics.DASH_SHIELD and not game.moved.has(unit), "突进两格后获盾并保留移动")
 		elif action == game.Tactics.CLEANSE:
 			check(not unit.has_debuff(), "净化解除冻结与定身")
+		elif action == game.Tactics.TRANSFER:
+			check(game.moved.has(unit) and unit.boon == game.Tactics.NONE and game.balance == 5, "物资转交消耗移动且战势封顶")
 		elif action == game.Tactics.GUARD:
 			check(unit.shield == game.Tactics.GUARD_SHIELD, "坚守获盾")
 		else:
