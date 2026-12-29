@@ -35,6 +35,7 @@ func can_input() -> bool:
 	return not net or (not net.locked and (stage == Stage.EXCHANGE or side == local_team))
 
 var selected_deck: Array = []
+var waiting_at_barracks := false
 
 @onready var blue = $BluePlayer
 @onready var red = $RedPlayer
@@ -119,7 +120,8 @@ func _ready() -> void:
 	types.append_array(rules.spells)
 	types.append_array(Rules.EXTRA_TROOPS)
 	build_hud()
-	reset_match()
+	if not waiting_at_barracks:
+		reset_match()
 
 
 func coordinate(cell) -> String:

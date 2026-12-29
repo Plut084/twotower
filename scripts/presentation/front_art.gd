@@ -5,6 +5,7 @@ const BRASS := Color("#ac7252")
 const LIGHT := Color("#ffdf96")
 const OBSIDIAN := Color("#12112a")
 
+var street_view := false
 var tremor: Tween
 var displacement := Vector2.ZERO
 
@@ -30,6 +31,8 @@ func _shake_frame(t: float, impulse: Vector2) -> void:
 
 func _draw() -> void:
 	draw_bridge()
+	if street_view:
+		return
 	# Keep the card tray and scoreboard aligned with their CanvasLayer labels.
 	var fixed := -displacement / scale
 	draw_set_transform(fixed)

@@ -46,7 +46,7 @@ func home() -> void:
 	var title := Mark.new()
 	title.position = Mark.HOME
 	court.page.add_child(title)
-	_entry("开始对战",Icon.SWORDS,Rect2(441,259,398,78),court.start,true)
+	_entry("开始对战",Icon.SWORDS,Rect2(441,259,398,78),court.start.bind(false,false,true),true)
 	_entry("联机对战",Icon.FLAGS,Rect2(452,351,376,62),court.show_page.bind("online"))
 	_entry("新手教程",Icon.BOOK,Rect2(452,425,376,62),court.start.bind(true))
 	_entry("卡牌一览",Emblem.ART[14],Rect2(452,506,182,60),court.show_page.bind("cards"))
@@ -68,14 +68,24 @@ func pause_menu() -> void:
 	court.nav("对战指南",Rect2(648,324,198,54),"guide")
 	court.nav("游戏设置",Rect2(434,392,412,54),"settings")
 	divider(434,470,412)
-	court.nav("重新演练" if training else "重新开局",Rect2(434,494,412,50),"restart")
+	if court.street:
+		court.nav("重新开始本场战斗",Rect2(434,494,198,50),"restart")
+		court.nav("退出并返回后街",Rect2(648,494,198,50),"retreat")
+	else:
+		court.nav("重新演练" if training else "重新开局",Rect2(434,494,412,50),"restart")
 	court.nav("返回主菜单",Rect2(434,556,412,50),"leave")
 
 
 func confirm_page(which: String) -> void:
 	var title := {"quit":"退出游戏","leave":"返回主菜单","restart":"重新开局"}
 	var warning := "当前对局的进度将会丢失。"
-	if which == "leave" and court.game.net:
+	if which == "retreat":
+		title.retreat = "退出并返回后街"
+		warning = "本局进度将丢失。回到后街后可重新备战。"
+	elif which == "restart" and court.street:
+		title.restart = "重新开始"
+		warning = "清空本局进度，沿用本场卡组，从第 1 轮重新发牌。"
+	elif which == "leave" and court.game.net:
 		title.leave = "退出联机对战"
 		warning = "对战仍在进行，退出将结束双方的对局。"
 	elif which == "restart" and court.game.scene_file_path == court.TRAINING.resource_path:

@@ -65,6 +65,9 @@ func run() -> void:
 			check(item.size.y<=62,"指南文字超过行高 "+item.text)
 	court.back()
 	press("开始对战")
+	check(court.screen == "street" and paused, "单机对战先进入后街")
+	press("前往战场")
+	await create_timer(0.85).timeout
 	check(not court.game.show_details and is_equal_approx(Engine.time_scale,court.SPEEDS[2]),"对战应用设置")
 	court.pause_game()
 	press("返回主菜单")

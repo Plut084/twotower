@@ -28,6 +28,7 @@ var handover_minimum: int
 var pass_points: int
 var transition: Tween
 var intro: Cinematic
+var street
 
 var _card_catalog := preload("res://scripts/court/card_catalog.gd").new(self)
 var _match_catalog
@@ -152,7 +153,7 @@ func show_page(next: String, animate:=true) -> void:
 	$Menus.visible = next != "battle"
 	$Menus/Valley.visible = game == null
 	menu_music.set_active(game == null)
-	$Menus/Shade.visible = next != "home"
+	$Menus/Shade.visible = next not in ["home","street"]
 	for child in page.get_children():
 		page.remove_child(child)
 		child.queue_free()
@@ -162,6 +163,7 @@ func show_page(next: String, animate:=true) -> void:
 	page.modulate.a = 1
 	match next:
 		"home": _court_pages.home()
+		"street": street.build_menu()
 		"online": link.lobby()
 		"pause": _court_pages.pause_menu()
 		"settings": _court_pages.settings()
@@ -172,20 +174,22 @@ func show_page(next: String, animate:=true) -> void:
 				_card_catalog.cards()
 		"prepare": _card_catalog.prepare()
 		"guide": _court_pages.guide()
-		"quit","leave","restart": _court_pages.confirm_page(next)
+		"quit","leave","restart","retreat": _court_pages.confirm_page(next)
 	if animate and next != "battle":
 		transition = page.create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
 		transition.tween_property(page,"position:y",0.0,0.18).from(10.0)
 		transition.tween_property(page,"modulate:a",1.0,0.16).from(0.0)
 
 
-func start(training := false, online := false) -> void:
+func start(training := false, online := false, from_street := false, retry_deck: Array = []) -> void:
 	drop_game()
 	game = TRAINING.instantiate() if training else GAME.instantiate()
 	if training:
 		game.battle_requested.connect(start, CONNECT_DEFERRED)
 	else:
-		game.match_starting.connect(_prepare_deck)
+		game.waiting_at_barracks = from_street and not online
+		# 重试沿用本场卡组。此后点击“再来一局”时，仍从兵营读取最新卡组。
+		game.selected_deck = (_card_catalog.counts if retry_deck.is_empty() else retry_deck).duplicate()
 	if online:
 		game.net = link
 		game.local_team = link.team
@@ -193,9 +197,13 @@ func start(training := false, online := false) -> void:
 	game.menu_requested.connect(pause_game)
 	game.catalog_requested.connect(show_page.bind("cards"))
 	$Battle.add_child(game)
+	if not training:
+		game.match_starting.connect(_prepare_deck)
+		if not online:
+			street = preload("res://scripts/court/west_street.gd").new(self)
 	_match_catalog = preload("res://scripts/court/card_catalog.gd").new(self)
 	_match_catalog.load_cards(game,true)
-	show_page("battle")
+	show_page("street" if game.waiting_at_barracks else "battle")
 
 
 func _prepare_deck() -> void:
@@ -212,6 +220,7 @@ func drop_game() -> void:
 		$Battle.remove_child(game)
 		game.queue_free()
 		game = null
+		street = null
 		_match_catalog = null
 
 
@@ -230,7 +239,18 @@ func pause_game() -> void:
 
 func back() -> void:
 	match screen:
-		"prepare": show_page("cards")
+		"street":
+			if game.waiting_at_barracks:
+				drop_game()
+				show_page("home")
+			else:
+				street.travel(false)
+		"prepare":
+			if street:
+				game.selected_deck = _card_catalog.counts.duplicate()
+				show_page("street")
+			else:
+				show_page("cards")
 		"cards": show_page(catalog_origin)
 		"battle": pause_game()
 		"pause": show_page("battle")
@@ -240,6 +260,9 @@ func back() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if street and street.handle_camera_input(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		back()
@@ -247,7 +270,17 @@ func _input(event: InputEvent) -> void:
 
 func accept(which: String) -> void:
 	match which:
-		"restart": start(game.scene_file_path == TRAINING.resource_path)
+		"restart":
+			if street:
+				start(false,false,false,game.mine.starting_counts)
+			else:
+				start(true)
+		"retreat":
+			if not street or screen != "retreat" or street.sliding:
+				return
+			await street.pan_to(true)
+			# 镜头抵达后再释放本局，避免未完成的行动在下一场继续执行。
+			start(false,false,true)
 		"leave":
 			drop_game()
 			show_page("home")

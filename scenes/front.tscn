@@ -18,6 +18,9 @@
 [ext_resource type="Script" uid="uid://bh6kvgfnhxjp0" path="res://scripts/presentation/spell_fx.gd" id="spell_fx"]
 [ext_resource type="Script" uid="uid://dvssat3x27ws0" path="res://scripts/presentation/valley.gd" id="valley"]
 
+[ext_resource type="Texture2D" uid="uid://bhtorsv8hfgwp" path="res://assets/textures/west_valley.png" id="west_valley"]
+[ext_resource type="Texture2D" uid="uid://dejehmp76ifdq" path="res://assets/textures/west_street.png" id="west_street"]
+
 [sub_resource type="Resource" id="stats0"]
 script = ExtResource("5")
 attack = 8
@@ -49,6 +52,17 @@ texture_filter = 1
 scale = Vector2(2, 2)
 script = ExtResource("valley")
 battlefield = true
+
+[node name="WestValley" type="Sprite2D" parent="."]
+visible = false
+position = Vector2(-928, 0)
+texture = ExtResource("west_valley")
+centered = false
+
+[node name="FieldCamera" type="Camera2D" parent="."]
+process_mode = 3
+anchor_mode = 0
+enabled = false
 
 [node name="PixelField" type="Node2D" parent="." unique_id=1647929072]
 texture_filter = 1
@@ -195,6 +209,14 @@ script = ExtResource("spell_fx")
 
 [node name="Indicators" type="Node2D" parent="PixelField" unique_id=2045518297]
 z_index = 2
+
+[node name="WestStreet" type="Sprite2D" parent="."]
+texture_filter = 1
+visible = false
+position = Vector2(-928, 0)
+scale = Vector2(2, 2)
+texture = ExtResource("west_street")
+centered = false
 
 [node name="HUD" type="CanvasLayer" parent="." unique_id=1320107023]
 

@@ -103,8 +103,6 @@ func select_card(i: int) -> void:
 func cards() -> void:
 	tiles.clear()
 	court._court_pages.heading("卡牌一览")
-	if court.catalog_origin != "pause" and not (court.game and court.game.net):
-		court.button("备 战", Rect2(812,78,154,50), court._card_catalog.open_prepare, true)
 	var groups := [[],[],[],[]]
 	for i in data.size():
 		if not match_only or counts[i] > 0:
@@ -465,7 +463,9 @@ func prepare() -> void:
 			draft_row(i,Vector2(116,189+soldier_index*64),troops >= court.rules.SOLDIERS)
 			soldier_index += 1
 	var ready: bool = court.rules.valid(draft)
-	var tip := "换牌请先减后加，保存后下局生效" if ready else "还需  %d 张士兵  ·  %d 张法术" % [court.rules.SOLDIERS-troops,court.rules.SPELLS-magic]
+	var tip := "换牌请先减后加，保存后即可出战" if court.game and court.game.waiting_at_barracks else "本局卡组不变，保存后下局生效"
+	if not ready:
+		tip = "还需  %d 张士兵  ·  %d 张法术" % [court.rules.SOLDIERS-troops,court.rules.SPELLS-magic]
 	var message := court.label(court.page,tip,Rect2(116,581,560,54),18,court.PAPER if ready else court.GOLD,HORIZONTAL_ALIGNMENT_LEFT)
 	court.button("恢复默认",Rect2(772,581,164,54),restore_default,false,18)
 	var save = court.button("保存卡组",Rect2(954,581,204,54),save_selection.bind(message),true)
